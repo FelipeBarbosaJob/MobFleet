@@ -18,20 +18,24 @@ Sistema backend desenvolvido em **Node.js** com **Express** e **MySQL**, para ge
 
 ### 📁 Estrutura de Pastas
 
-```
 backend/
-├── config/         # Configurações do banco e ambiente
-├── controllers/    # Lógica das rotas
-├── middlewares/    # Validações, autenticação, logs
-├── models/         # Query e estrutura do banco
-├── routes/         # Endpoints da API
-├── utils/          # Funções auxiliares
-├── App.js          # Configuração do app Express
-├── Server.js       # Inicialização do servidor
-├── .env            # Variáveis de ambiente
-```
+├── controllers/
+│   ├── pessoaController.js    # Lógica de pessoas/motoristas
+│   └── veiculoController.js  # Lógica de veículos
+├── db/
+│   └── db.js                 # Conexão com o MySQL
+├── models/
+│   ├── pessoaModel.js        # Queries de pessoas
+│   └── veiculoModel.js       # Queries de veículos
+├── routes/
+│   ├── pessoaRoutes.js       # Rotas de pessoas
+│   └── veiculoRoutes.js      # Rotas de veículos
+├── utils/
+│   └── authUtils.js          # Autenticação (JWT, bcrypt)
+├── .env                      # Variáveis sensíveis
+├── app.js                    # Configuração do Express
+└── server.js                 # Inicialização
 
----
 
 ### ⚙️ Instalação e Execução
 
@@ -46,6 +50,7 @@ cd mobfleet/backend
 
 ```bash
 npm install
+npm install express dotenv mysql2
 ```
 
 #### 3. Configure o `.env`
@@ -70,28 +75,63 @@ node Server.js
 
 ### 🛣️ Endpoints Principais
 
-Exemplos de rotas (podem variar conforme implementação):
+📌 Rotas Pessoas
 
-| Método | Rota                | Descrição                                    |
-| ------ | ------------------- | -------------------------------------------- |
-| GET    | `/api/veiculos`     | Lista todos os veículos                      |
-| POST   | `/api/veiculos`     | Cadastra novo veículo                        |
-| PUT    | `/api/veiculos/:id` | Atualiza veículo                             |
-| DELETE | `/api/veiculos/:id` | Remove veículo                               |
-| ...    | ...                 | Outros módulos (pessoas, deslocamentos etc.) |
+Método	   Rota	                       Ação
+POST	    /pessoas	                Cadastra nova pessoa
+GET	        /pessoas	                Lista todas as pessoas ativas
+GET	        /pessoas/buscar/:valor	    Busca por ID, CPF, e-mail ou nome
+PUT	        /pessoas/:id	            Atualiza cadastro completo
+DELETE	    /pessoas/:id	            Desativa pessoa (soft delete)
 
----
+🔍 Detalhes das Operações
+Cadastrar Pessoa (POST)
+json
+{
+  "nome": 
+  "cpf": 
+  "email": 
+  "senha": 
+  "tipo":      -- admin, gestor, motorista 
+  "cnh":
+  "categoria_cnh": 
+}
 
-### ✅ Funcionalidades Previstas
 
-* Cadastro e gestão de veículos
-* Gestão de motoristas e responsáveis
-* Controle de deslocamentos e manutenção
-* Autenticação e controle de acesso (futuramente)
-* Logs e relatórios (futuramente)
-* Upload de arquivos (ex: CNH, documentos)
 
----
+📌 Rotas Veículos
+
+Método	   Rota	                       Ação
+GET         /veiculos/                  Busca todos os veiculos 
+GET	        /veiculos/buscar/:valor	    Busca por ID, placa ou modelo
+POST        /veiculos/                  Criar um  novo veiculo
+PUT	        /veiculos/:id	            Atualiza apenas campos enviados
+DELETE	    /veiculos/:id	            Remove veículo
+
+
+⚠️ Dicas Importantes
+
+Cadastrar Veiculo (POST)
+json
+{
+  "placa": 
+  "modelo": 
+  "marca": 
+  "tipo":         -- carro, moto, suv e entre outros
+  "combustivel": 
+  "cor": 
+  "ano": 
+  "KM": 
+}
+
+
+Busca inteligente:
+
+/veiculos/buscar/1 → ID
+
+/veiculos/buscar/ABC1234 → Placa
+
+/veiculos/buscar/Onix → Modelo
 
 ### 🔐 Segurança
 
@@ -105,7 +145,7 @@ Exemplos de rotas (podem variar conforme implementação):
 
 Desenvolvido por **Felipe Barbosa Pinheiro**
 📍 Fortaleza – CE
-🔗 [LinkedIn](https://www.linkedin.com/) | ✉️ [contato@seudominio.com](mailto:contato@seudominio.com)
+🔗 [LinkedIn](https://www.linkedin.com/jobfelipebarbosa) | ✉️ [contato@seudominio.com](mailto:contato@seudominio.com)
 
 ---
 
@@ -113,6 +153,3 @@ Desenvolvido por **Felipe Barbosa Pinheiro**
 
 Este projeto está sob a licença MIT.
 
----
-
-Se quiser, posso incluir um modelo para documentação Swagger ou criar um README internacional (em inglês) também. Deseja?

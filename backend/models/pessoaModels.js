@@ -49,118 +49,118 @@ class PessoaModel {
   }
 
     // Listar todas as pessoas
-async listarTodos() {
+  async listarTodos() {
+      const [rows] = await pool.execute(
+        `SELECT p.*, tp.tipo, c.categoria, cr.email, cr.ativo
+        FROM pessoa p
+        LEFT JOIN tipo_pessoa tp ON p.id = tp.idPessoa
+        LEFT JOIN cnh c ON p.id = c.idPessoa
+        LEFT JOIN credencial cr ON p.id = cr.idPessoa`
+      );
+      return rows;
+    }
+
+  // Buscar pessoa por ID, CPF, e-mail ou nome
+  async buscarPessoa({ tipoBusca, valor }) {
+    let whereClause = '';
+    let params = [];
+
+    switch (tipoBusca) {
+      case 'id':
+        whereClause = 'p.id = ?';
+        params = [valor];
+        break;
+      case 'cpf':
+        whereClause = 'p.cpf = ?';
+        params = [valor];
+        break;
+      case 'email':
+        whereClause = 'cr.email = ?';
+        params = [valor];
+        break;
+      case 'nome':
+        whereClause = 'p.nome LIKE ?';
+        params = [`%${valor}%`];
+        break;
+      default:
+        throw new Error('Tipo de busca inválido');
+    }
+
     const [rows] = await pool.execute(
       `SELECT p.*, tp.tipo, c.categoria, cr.email, cr.ativo
-       FROM pessoa p
-       LEFT JOIN tipo_pessoa tp ON p.id = tp.idPessoa
-       LEFT JOIN cnh c ON p.id = c.idPessoa
-       LEFT JOIN credencial cr ON p.id = cr.idPessoa`
+      FROM pessoa p
+      LEFT JOIN tipo_pessoa tp ON p.id = tp.idPessoa
+      LEFT JOIN cnh c ON p.id = c.idPessoa
+      LEFT JOIN credencial cr ON p.id = cr.idPessoa
+      WHERE ${whereClause}`,
+      params
     );
-    return rows;
+
+    // Se for busca por nome, pode retornar vários
+    if (tipoBusca === 'nome') return rows;
+
+    // Para os outros, retorna apenas o primeiro resultado
+    return rows[0];
   }
 
-async buscarPessoa({ tipoBusca, valor }) {
-  let whereClause = '';
-  let params = [];
+  // Atualizar cadastro completo
+  async atualizarCadastro(id, dados) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
 
-  switch (tipoBusca) {
-    case 'id':
-      whereClause = 'p.id = ?';
-      params = [valor];
-      break;
-    case 'cpf':
-      whereClause = 'p.cpf = ?';
-      params = [valor];
-      break;
-    case 'email':
-      whereClause = 'cr.email = ?';
-      params = [valor];
-      break;
-    case 'nome':
-      whereClause = 'p.nome LIKE ?';
-      params = [`%${valor}%`];
-      break;
-    default:
-      throw new Error('Tipo de busca inválido');
-  }
-
-  const [rows] = await pool.execute(
-    `SELECT p.*, tp.tipo, c.categoria, cr.email, cr.ativo
-     FROM pessoa p
-     LEFT JOIN tipo_pessoa tp ON p.id = tp.idPessoa
-     LEFT JOIN cnh c ON p.id = c.idPessoa
-     LEFT JOIN credencial cr ON p.id = cr.idPessoa
-     WHERE ${whereClause}`,
-    params
-  );
-
-  // Se for busca por nome, pode retornar vários
-  if (tipoBusca === 'nome') return rows;
-
-  // Para os outros, retorna apenas o primeiro resultado
-  return rows[0];
-}
-
-
- // Atualizar cadastro completo
-async atualizarCadastro(id, dados) {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-
-    // 1. Atualiza dados da pessoa
-    await conn.execute(
-      `UPDATE pessoa SET nome = ?, cpf = ?, telefone = ? WHERE id = ?`,
-      [dados.nome, dados.cpf, dados.telefone, id]
-    );
-
-    // 2. Atualiza tipo de pessoa
-    await conn.execute(
-      `UPDATE tipo_pessoa SET tipo = ? WHERE idPessoa = ?`,
-      [dados.tipoPessoa, id]
-    );
-
-    // 3. Atualiza CNH (se enviada)
-    if (dados.categoriaCnh) {
+      // 1. Atualiza dados da pessoa
       await conn.execute(
-        `UPDATE cnh SET categoria = ? WHERE idPessoa = ?`,
-        [dados.categoriaCnh, id]
+        `UPDATE pessoa SET nome = ?, cpf = ?, telefone = ? WHERE id = ?`,
+        [dados.nome, dados.cpf, dados.telefone, id]
       );
-    }
 
-    // 4. Atualiza credencial (se enviada)
-    if (dados.email) {
-      let query = `UPDATE credencial SET email = ?`;
-      const params = [dados.email];
+      // 2. Atualiza tipo de pessoa
+      await conn.execute(
+        `UPDATE tipo_pessoa SET tipo = ? WHERE idPessoa = ?`,
+        [dados.tipoPessoa, id]
+      );
 
-      if (dados.senha) {
-        query += `, senha = ?`;
-        params.push(await hashPassword(dados.senha));
+      // 3. Atualiza CNH (se enviada)
+      if (dados.categoriaCnh) {
+        await conn.execute(
+          `UPDATE cnh SET categoria = ? WHERE idPessoa = ?`,
+          [dados.categoriaCnh, id]
+        );
       }
 
-      // Permite ativar ou desativar a conta
-      if (typeof dados.ativo === 'boolean') {
-        query += `, ativo = ?`;
-        params.push(dados.ativo);
+      // 4. Atualiza credencial (se enviada)
+      if (dados.email) {
+        let query = `UPDATE credencial SET email = ?`;
+        const params = [dados.email];
+
+        if (dados.senha) {
+          query += `, senha = ?`;
+          params.push(await hashPassword(dados.senha));
+        }
+
+        // Permite ativar ou desativar a conta
+        if (typeof dados.ativo === 'boolean') {
+          query += `, ativo = ?`;
+          params.push(dados.ativo);
+        }
+
+        query += ` WHERE idPessoa = ?`;
+        params.push(id);
+
+        await conn.execute(query, params);
       }
 
-      query += ` WHERE idPessoa = ?`;
-      params.push(id);
 
-      await conn.execute(query, params);
+      await conn.commit();
+      return true;
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
     }
-
-
-    await conn.commit();
-    return true;
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
   }
-}
 
   // Deletar cadastro (cascade via FK vai limpar as tabelas relacionadas)
   async deletarCadastro(id) {
