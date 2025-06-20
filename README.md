@@ -50,7 +50,8 @@ cd mobfleet/backend
 
 ```bash
 npm install
-npm install express dotenv mysql2
+npm install express dotenv mysql2 cors
+
 ```
 
 #### 3. Configure o `.env`

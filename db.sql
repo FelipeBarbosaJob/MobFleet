@@ -39,7 +39,8 @@ CREATE TABLE veiculo (
     combustivel VARCHAR(50) NOT NULL, -- gasolina, etanol, diesel, etc
     cor VARCHAR(50) NOT NULL,
     ano INT NOT NULL,
-    KM INT NOT NULL
+    KM INT NOT NULL,
+    dataCadastro DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE operacaokm (
