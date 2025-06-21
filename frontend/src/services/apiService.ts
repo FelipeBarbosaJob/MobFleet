@@ -1,6 +1,5 @@
 
-import { User, CreateUserRequest, Veiculo, CreateVeiculoRequest } from '@/types';
-
+import { User, CreateUserRequest, Veiculo, CreateVeiculoRequest, Deslocamento, CreateDeslocamentoRequest, FinalizarDeslocamentoRequest } from '@/types';
 
 const API_BASE_URL = 'http://localhost:3000';
 
@@ -14,7 +13,7 @@ export const apiService = {
   // ==============================
   async getPessoas(): Promise<User[]> {
     try {
-      const response = await this.makeRequest('/pessoas');
+      const response = await apiService.makeRequest('/pessoas');
       console.log('Raw API response:', response);
       
      
@@ -139,7 +138,7 @@ export const apiService = {
   // ==============================
   async getVeiculos(): Promise<Veiculo[]> {
     try {
-      const response = await this.makeRequest('/veiculos');
+      const response = await apiService.makeRequest('/veiculos');
       return response.data;
     } catch (error) {
       console.error('Erro ao buscar veículos:', error);
@@ -194,10 +193,175 @@ export const apiService = {
     }
   },
 
+
+  mapDeslocamento(data: any): Deslocamento {
+    return {
+      id: data.id,
+      idPessoa: data.idPessoa || data.id_pessoa || 0, // Adicionando suporte para snake_case se necessário
+      idVeiculo: data.idVeiculo || data.id_veiculo || 0,
+      kmInicial: data.kmInicial || data.km_inicial || 0,
+      dataHoraInicial: data.dataHoraInicial 
+        ? new Date(data.dataHoraInicial) 
+        : data.data_hora_inicial 
+          ? new Date(data.data_hora_inicial)
+          : new Date(),
+      kmFinal: data.kmFinal || data.km_final || undefined,
+      dataHoraFinal: data.dataHoraFinal 
+        ? new Date(data.dataHoraFinal)
+        : data.data_hora_final
+          ? new Date(data.data_hora_final)
+          : null,
+      observacoes: data.observacoes || data.observations || '',
+      deslocamentoKM: data.deslocamentoKM || data.deslocamento_km || undefined,
+      nomePessoa: data.nomePessoa || data.nome_pessoa || undefined,
+      placaVeiculo: data.placaVeiculo || data.placa_veiculo || undefined,
+      modeloVeiculo: data.modeloVeiculo || data.modelo_veiculo || undefined
+    };
+  },
   // ==============================
-  // === MÉTODO GENÉRICO ===
+  // === MÉTODOS PARA DESLOCAMENTOS ===
   // ==============================
-  async makeRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+  async getDeslocamentos(): Promise<Deslocamento[]> {
+    try {
+      const response = await apiService.makeRequest('/deslocamentos');
+      const deslocamentos = response.data || response;
+      return Array.isArray(deslocamentos) 
+        ? deslocamentos.map(d => apiService.mapDeslocamento(d)) // ✅ Usando apiService diretamente
+        : [apiService.mapDeslocamento(deslocamentos)];
+    } catch (error) {
+      console.error('Erro ao buscar deslocamentos:', error);
+      throw new Error(`Falha ao buscar deslocamentos: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  async buscarDeslocamento(id: number): Promise<Deslocamento> {
+    try {
+      const response = await this.makeRequest(`/deslocamentos/${id}`);
+      // Assumindo que a resposta é o objeto direto ou { data: objeto }
+      return this.mapDeslocamento(response.data || response);
+    } catch (error) {
+      console.error(`Erro ao buscar deslocamento ${id}:`, error);
+      throw new Error(`Falha ao buscar deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  async buscarDeslocamentosFiltrados(filtro: {
+    id?: number;
+    nomePessoa?: string;
+    nomeVeiculo?: string;
+  }): Promise<Deslocamento[]> {
+    try {
+      const queryParams = new URLSearchParams();
+      if (filtro.id) queryParams.append('id', filtro.id.toString());
+      if (filtro.nomePessoa) queryParams.append('nomePessoa', filtro.nomePessoa);
+      if (filtro.nomeVeiculo) queryParams.append('nomeVeiculo', filtro.nomeVeiculo);
+
+      const response = await this.makeRequest(`/deslocamentos/buscar?${queryParams.toString()}`);
+      const result = response.data || response;
+      
+      return Array.isArray(result)
+        ? result.map(d => this.mapDeslocamento(d))
+        : [this.mapDeslocamento(result)];
+    } catch (error) {
+      console.error('Erro ao buscar deslocamentos filtrados:', error);
+      throw new Error(`Falha na busca filtrada: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  async createDeslocamento(data: CreateDeslocamentoRequest): Promise<Deslocamento> {
+    try {
+      const response = await this.makeRequest('/deslocamentos', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return this.mapDeslocamento(response.data || response);
+    } catch (error) {
+      console.error('Erro ao criar deslocamento:', error);
+      throw new Error(`Falha ao criar deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  async finalizarDeslocamento(id: number, data: FinalizarDeslocamentoRequest): Promise<Deslocamento> {
+      try {
+          // Validação básica dos dados antes de enviar
+          if (!id || id <= 0) {
+              throw new Error('ID do deslocamento inválido');
+          }
+
+          if (!data.kmFinal || data.kmFinal <= 0) {
+              throw new Error('KM Final deve ser um número positivo');
+          }
+
+          const endpoint = `/deslocamentos/${id}/finalizar`;
+          console.log('Enviando requisição para:', endpoint, 'com dados:', data);
+
+          const response = await this.makeRequest(endpoint, {
+              method: 'PUT',
+              headers: {
+                  'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                  ...data,
+                  id, // Garante que o ID está sendo enviado no corpo, se necessário
+              }),
+          });
+
+          console.log('Resposta recebida:', response);
+          
+          if (!response.data && !response) {
+              throw new Error('Resposta da API vazia ou inválida');
+          }
+
+          return this.mapDeslocamento(response.data || response);
+      } catch (error) {
+          console.error(`Erro detalhado ao finalizar deslocamento ${id}:`, error);
+          
+          let errorMessage = 'Falha ao finalizar deslocamento';
+          
+          if (error instanceof Error) {
+              if (error.message.includes('Network Error')) {
+                  errorMessage = 'Erro de conexão com o servidor';
+              } else if (error.message.includes('404')) {
+                  errorMessage = 'Endpoint não encontrado (404)';
+              } else if (error.message.includes('500')) {
+                  errorMessage = 'Erro interno no servidor (500)';
+              } else {
+                  errorMessage = error.message;
+              }
+          }
+
+          throw new Error(errorMessage);
+      }
+  },
+
+  async updateDeslocamento(id: number, data: Partial<CreateDeslocamentoRequest>): Promise<Deslocamento> {
+    try {
+      const response = await this.makeRequest(`/deslocamentos/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+      return this.mapDeslocamento(response.data || response);
+    } catch (error) {
+      console.error(`Erro ao atualizar deslocamento ${id}:`, error);
+      throw new Error(`Falha ao atualizar deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  async deleteDeslocamento(id: number): Promise<void> {
+    try {
+      await this.makeRequest(`/deslocamentos/${id}`, {
+        method: 'DELETE',
+      });
+    } catch (error) {
+      console.error(`Erro ao excluir deslocamento ${id}:`, error);
+      throw new Error(`Falha ao excluir deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+  // ==============================
+  // === MÉTODO GENÉRICO ATUALIZADO ===
+  // ==============================
+  async makeRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<{ data: T } & { success?: boolean; message?: string }> {
     const url = `${API_BASE_URL}${endpoint}`;
     const defaultOptions: RequestInit = {
       headers: {
@@ -210,19 +374,23 @@ export const apiService = {
     try {
       console.log('Making request to:', url, 'with options:', finalOptions);
       const response = await fetch(url, finalOptions);
-      const data = await response.json();
 
-      console.log('Response status:', response.status);
-      console.log('Response data:', data);
-
-      if (!response.ok || data.success === false) {
-        throw new Error(data.message || `Erro: ${response.status}`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return data;
+      const data = await response.json();
+      console.log('Response data:', data);
+
+      if (data.success === false) {
+        throw new Error(data.message || 'Operação não foi bem-sucedida');
+      }
+
+      // Padroniza a resposta para sempre ter a propriedade data
+      return { data, ...data };
     } catch (error) {
       console.error('Erro ao fazer requisição:', error);
-      throw error;
+      throw new Error(`Falha na requisição: ${error instanceof Error ? error.message : String(error)}`);
     }
-  },
+  } 
 };

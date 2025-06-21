@@ -1,5 +1,5 @@
 
-import { Users, Car } from "lucide-react";
+import { Users, Car, Route} from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -15,6 +15,7 @@ import {
 const menuItems = [
   { title: "Pessoas", url: "/home/pessoas", icon: Users },
   { title: "Veículos", url: "/home/veiculos", icon: Car },
+  { title: "Deslocamentos", url: "/home/deslocamentos", icon: Route },
 ];
 
 export function AppSidebar() {
