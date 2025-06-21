@@ -17,7 +17,7 @@ export interface CreateUserRequest {
   tipoPessoa: string;
   categoriaCnh: string;
   email: string;
-  senha: string;
+  senha?: string;
   ativo: boolean;
 }
 

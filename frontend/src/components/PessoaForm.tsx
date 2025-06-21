@@ -114,7 +114,10 @@ export function PessoaForm({ pessoa, onSave, onCancel }: PessoaFormProps) {
       newErrors.email = "Email inválido";
     }
 
+    // Validação de senha: obrigatória para criação, opcional para edição
     if (!pessoa && (!formData.senha || formData.senha.length < 6)) {
+      newErrors.senha = "Senha deve ter pelo menos 6 caracteres";
+    } else if (pessoa && formData.senha && formData.senha.length < 6) {
       newErrors.senha = "Senha deve ter pelo menos 6 caracteres";
     }
 
@@ -124,9 +127,9 @@ export function PessoaForm({ pessoa, onSave, onCancel }: PessoaFormProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (validateForm()) {
-      onSave({
+      const payload: any = {
         nome: formData.nome,
         cpf: formData.cpf,
         telefone: formData.telefone,
@@ -134,9 +137,16 @@ export function PessoaForm({ pessoa, onSave, onCancel }: PessoaFormProps) {
         categoriaCnh: formData.categoriaCnh,
         email: formData.email,
         ativo: formData.ativo,
-      });
+      };
+
+      if (formData.senha) {
+        payload.senha = formData.senha;
+      }
+
+      onSave(payload);
     }
   };
+
 
   return (
     <div className="space-y-6">
@@ -241,19 +251,20 @@ export function PessoaForm({ pessoa, onSave, onCancel }: PessoaFormProps) {
                 {errors.categoriaCnh && <p className="text-sm text-red-500">{errors.categoriaCnh}</p>}
               </div>
 
-              {!pessoa && (
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="senha">Senha *</Label>
-                  <Input
-                    id="senha"
-                    type="password"
-                    value={formData.senha}
-                    onChange={(e) => handleInputChange('senha', e.target.value)}
-                    className={errors.senha ? "border-red-500" : ""}
-                  />
-                  {errors.senha && <p className="text-sm text-red-500">{errors.senha}</p>}
-                </div>
-              )}
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="senha">
+                  {pessoa ? "Nova Senha (deixe em branco para manter a atual)" : "Senha *"}
+                </Label>
+                <Input
+                  id="senha"
+                  type="password"
+                  value={formData.senha}
+                  onChange={(e) => handleInputChange('senha', e.target.value)}
+                  className={errors.senha ? "border-red-500" : ""}
+                  placeholder={pessoa ? "Digite uma nova senha ou deixe em branco" : "Digite a senha"}
+                />
+                {errors.senha && <p className="text-sm text-red-500">{errors.senha}</p>}
+              </div>
 
               <div className="flex items-center space-x-2 md:col-span-2">
                 <Checkbox

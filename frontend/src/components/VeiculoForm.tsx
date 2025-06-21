@@ -31,6 +31,21 @@ const tiposCombustivel = [
   "híbrido"
 ];
 
+const coresVeiculo = [
+  "branco",
+  "preto",
+  "prata",
+  "cinza",
+  "azul",
+  "vermelho",
+  "verde",
+  "amarelo",
+  "marrom",
+  "bege",
+  "roxo",
+  "laranja"
+];
+
 export function VeiculoForm({ veiculo, onSave, onCancel }: VeiculoFormProps) {
   const [formData, setFormData] = useState({
     placa: veiculo?.placa || "",
@@ -208,12 +223,16 @@ export function VeiculoForm({ veiculo, onSave, onCancel }: VeiculoFormProps) {
 
               <div className="space-y-2">
                 <Label htmlFor="cor">Cor *</Label>
-                <Input
-                  id="cor"
-                  value={formData.cor}
-                  onChange={(e) => handleInputChange('cor', e.target.value)}
-                  className={errors.cor ? "border-red-500" : ""}
-                />
+                <Select value={formData.cor} onValueChange={(value) => handleInputChange('cor', value)}>
+                  <SelectTrigger className={errors.cor ? "border-red-500" : ""}>
+                    <SelectValue placeholder="Selecione a cor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {coresVeiculo.map(cor => (
+                      <SelectItem key={cor} value={cor} className="capitalize">{cor}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {errors.cor && <p className="text-sm text-red-500">{errors.cor}</p>}
               </div>
 
@@ -232,7 +251,7 @@ export function VeiculoForm({ veiculo, onSave, onCancel }: VeiculoFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="km">Quilometragem *</Label>
+                <Label htmlFor="km">Quilometragem (KM) *</Label>
                 <Input
                   id="km"
                   type="number"
@@ -241,6 +260,7 @@ export function VeiculoForm({ veiculo, onSave, onCancel }: VeiculoFormProps) {
                   min={0}
                   step={0.1}
                   className={errors.KM ? "border-red-500" : ""}
+                  placeholder="Ex: 15000.5"
                 />
                 {errors.KM && <p className="text-sm text-red-500">{errors.KM}</p>}
               </div>

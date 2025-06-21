@@ -21,7 +21,7 @@ class PessoaModel {
         [dados.tipoPessoa, pessoaId]
       );
 
-      // 3. Cadastra CNH (se existir)
+      // 3. Cadastra CNH 
       if (dados.categoriaCnh) {
         await conn.execute(
           `INSERT INTO cnh (categoria, idPessoa) VALUES (?, ?)`,
@@ -29,7 +29,7 @@ class PessoaModel {
         );
       }
 
-      // 4. Cadastra credencial (se existir)
+      // 4. Cadastra credencial (
       if (dados.email) {
         const hashedPassword = await hashPassword(dados.senha);
         await conn.execute(
@@ -129,28 +129,32 @@ class PessoaModel {
         );
       }
 
-      // 4. Atualiza credencial (se enviada)
-      if (dados.email) {
-        let query = `UPDATE credencial SET email = ?`;
-        const params = [dados.email];
+      // 4. Atualiza credencial (se houver algum campo enviado)
+      if (dados.email || dados.senha || typeof dados.ativo === 'boolean') {
+        let query = `UPDATE credencial SET`;
+        const updates = [];
+        const params = [];
+
+        if (dados.email) {
+          updates.push(`email = ?`);
+          params.push(dados.email);
+        }
 
         if (dados.senha) {
-          query += `, senha = ?`;
+          updates.push(`senha = ?`);
           params.push(await hashPassword(dados.senha));
         }
 
-        // Permite ativar ou desativar a conta
         if (typeof dados.ativo === 'boolean') {
-          query += `, ativo = ?`;
+          updates.push(`ativo = ?`);
           params.push(dados.ativo);
         }
 
-        query += ` WHERE idPessoa = ?`;
+        query += ` ${updates.join(', ')} WHERE idPessoa = ?`;
         params.push(id);
 
         await conn.execute(query, params);
       }
-
 
       await conn.commit();
       return true;
@@ -161,6 +165,7 @@ class PessoaModel {
       conn.release();
     }
   }
+
 
   // Deletar cadastro (cascade via FK vai limpar as tabelas relacionadas)
   async deletarCadastro(id) {
