@@ -1,4 +1,5 @@
 
+import { authService } from './authService';
 import { User, CreateUserRequest, Veiculo, CreateVeiculoRequest, Deslocamento, CreateDeslocamentoRequest, FinalizarDeslocamentoRequest } from '@/types';
 
 const API_BASE_URL = 'http://localhost:3000';
@@ -8,7 +9,52 @@ export const apiService = {
     return API_BASE_URL;
   },
 
-  // ==============================
+
+    // ======= AUTENTICAÇÃO =======
+  async login(email: string, senha: string): Promise<{ token: string; idPessoa: number }> {
+    const response = await this.makeRequest('/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, senha }),
+    });
+    if (response.data?.token) {
+      authService.setToken(response.data.token);
+    }
+    return response.data;
+  },
+
+  logout() {
+    authService.clearToken();
+  },
+
+  // 🔁 Versão com autenticação JWT — agora chamada makeAuthRequest
+  async makeAuthRequest<T = any>(
+    endpoint: string,
+    options: RequestInit = {}
+  ): Promise<{ data: T }> {
+    const url = `${API_BASE_URL}${endpoint}`;
+    const token = authService.getToken();
+
+    const defaultHeaders: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+
+    const finalOptions: RequestInit = {
+      ...options,
+      headers: {
+        ...defaultHeaders,
+        ...(options.headers || {}),
+      },
+    };
+
+    const response = await fetch(url, finalOptions);
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const data = await response.json();
+    if (data.success === false) throw new Error(data.message || 'Operação não foi bem-sucedida');
+    return { data };
+  },
+
+// ==============================
   // === MÉTODOS PESSOAS ===
   // ==============================
   async getPessoas(): Promise<User[]> {

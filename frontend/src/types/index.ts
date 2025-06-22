@@ -1,4 +1,23 @@
 
+
+export interface LoginRequest {
+  email: string;
+  senha: string;
+}
+
+export interface CreateDeslocamentoRequestUser {
+  idVeiculo: number;
+  kmInicial: number;
+  dataHoraInicial: Date | string;
+  observacoes?: string;
+}
+
+export interface FinalizarDeslocamentoRequestUser {
+  kmFinal: number;
+  dataHoraFinal: Date | string;
+  observacoes?: string;
+}
+
 export interface User {
   id: number;
   nome: string;

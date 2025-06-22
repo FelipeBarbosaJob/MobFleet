@@ -6,7 +6,7 @@ const Index = () => {
   const navigate = useNavigate();
 
   const handleLogin = () => {
-    navigate('/home');
+    navigate('/login');
   };
 
   return (

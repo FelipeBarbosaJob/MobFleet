@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,6 @@ const Deslocamentos = () => {
   const [editingDeslocamento, setEditingDeslocamento] = useState<Deslocamento | null>(null);
   const [selectedDeslocamento, setSelectedDeslocamento] = useState<Deslocamento | null>(null);
   const [finalizarDeslocamento, setFinalizarDeslocamento] = useState<Deslocamento | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
@@ -78,35 +78,23 @@ const Deslocamentos = () => {
     }
   };
 
-  const handleFinalizarDeslocamento = async (id: number, data: FinalizarDeslocamentoRequest) => {
-      try {
-          // Validação adicional no frontend
-          if (!data.kmFinal || isNaN(data.kmFinal)) {
-              toast({
-                  title: "Erro",
-                  description: "KM Final deve ser um número válido",
-                  variant: "destructive"
-              });
-              return;
-          }
-
-          await apiService.finalizarDeslocamento(id, data);
-          
-          toast({
-              title: "Sucesso",
-              description: "Deslocamento finalizado com sucesso",
-          });
-
-          await loadDeslocamentos();
-          setFinalizarDeslocamento(null);
-          setDialogOpen(false);
-      } catch (error) {
-          toast({
-              title: "Erro",
-              description: error instanceof Error ? error.message : "Erro desconhecido ao finalizar deslocamento",
-              variant: "destructive"
-          });
-      }
+  const handleFinalizarDeslocamento = async (id: number, data: any) => {
+    try {
+      await apiService.finalizarDeslocamento(id, data);
+      toast({
+        title: "Deslocamento finalizado",
+        description: "O deslocamento foi finalizado com sucesso.",
+      });
+      await loadDeslocamentos();
+      setFinalizarDeslocamento(null);
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao finalizar deslocamento",
+        variant: "destructive"
+      });
+      console.error('Erro ao finalizar deslocamento:', error);
+    }
   };
 
   const handleEditDeslocamento = (deslocamento: Deslocamento) => {
@@ -155,14 +143,9 @@ const Deslocamentos = () => {
       <DeslocamentoDetails
         deslocamento={selectedDeslocamento}
         onEdit={() => handleEditDeslocamento(selectedDeslocamento)}
-        onDelete={() => handleDeleteDeslocamento(selectedDeslocamento)}
-        onFinalizar={() => {
-          setFinalizarDeslocamento(selectedDeslocamento);
-          setDialogOpen(true);
-        }}
+        onFinalizar={() => setFinalizarDeslocamento(selectedDeslocamento)}
         onBack={() => setSelectedDeslocamento(null)}
       />
-      
     );
   }
 
@@ -179,6 +162,7 @@ const Deslocamentos = () => {
 
   return (
     <div className="space-y-6">
+     
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Deslocamentos</h1>
@@ -190,6 +174,7 @@ const Deslocamentos = () => {
         </Button>
       </div>
 
+      
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
         <Input
@@ -200,6 +185,7 @@ const Deslocamentos = () => {
         />
       </div>
 
+      
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredDeslocamentos.map((deslocamento) => (
           <Card 
@@ -247,10 +233,8 @@ const Deslocamentos = () => {
                     size="sm"
                     variant="outline"
                     onClick={(e) => {
-                      e.preventDefault();
                       e.stopPropagation();
                       setFinalizarDeslocamento(deslocamento);
-                      setDialogOpen(true);
                     }}
                     className="text-green-600 hover:text-green-700"
                   >
@@ -262,7 +246,6 @@ const Deslocamentos = () => {
                   size="sm"
                   variant="outline"
                   onClick={(e) => {
-                    e.preventDefault();
                     e.stopPropagation();
                     handleEditDeslocamento(deslocamento);
                   }}
@@ -274,7 +257,6 @@ const Deslocamentos = () => {
                   size="sm"
                   variant="outline"
                   onClick={(e) => {
-                    e.preventDefault();
                     e.stopPropagation();
                     handleDeleteDeslocamento(deslocamento);
                   }}
@@ -289,6 +271,7 @@ const Deslocamentos = () => {
         ))}
       </div>
 
+      
       {filteredDeslocamentos.length === 0 && !loading && (
         <div className="text-center py-12">
           <Route className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -312,20 +295,14 @@ const Deslocamentos = () => {
 
       {finalizarDeslocamento && (
         <FinalizarDeslocamentoDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          open={!!finalizarDeslocamento}
+          onOpenChange={() => setFinalizarDeslocamento(null)}
           deslocamento={finalizarDeslocamento}
-          onFinalizar={(data) => handleFinalizarDeslocamento(finalizarDeslocamento.id, data)}
-          onCancel={() => {
-            setFinalizarDeslocamento(null);
-            setDialogOpen(false);
-          }}
+          onFinalizar={handleFinalizarDeslocamento}
         />
       )}
     </div>
   );
 };
 
-
 export default Deslocamentos;
-

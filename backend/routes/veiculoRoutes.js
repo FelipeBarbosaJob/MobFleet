@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const veiculoController = require('../controllers/veiculoController');
 
- // Listar todos os veículos
+
+
 // Rotas GET
 router.get('/', veiculoController.listarTodos);
 

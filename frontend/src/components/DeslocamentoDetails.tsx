@@ -1,52 +1,22 @@
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Edit } from "lucide-react";
-import { Deslocamento, User, Veiculo } from "@/types";
-import { apiService } from "@/services/apiService";
+import { ArrowLeft, Edit, Trash2, CheckCircle } from "lucide-react";
+import { Deslocamento } from "@/types";
 
 interface DeslocamentoDetailsProps {
   deslocamento: Deslocamento;
   onBack: () => void;
   onEdit: () => void;
+  onFinalizar?: () => void;
 }
 
-export function DeslocamentoDetails({ deslocamento, onBack, onEdit }: DeslocamentoDetailsProps) {
-  const [pessoa, setPessoa] = useState<User | null>(null);
-  const [veiculo, setVeiculo] = useState<Veiculo | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchDetails = async () => {
-      try {
-        // Busca detalhes da pessoa e do veículo em paralelo
-        const [pessoaResponse, veiculoResponse] = await Promise.all([
-          apiService.buscarPessoa('id', deslocamento.idPessoa.toString()),
-          apiService.buscarVeiculo(deslocamento.idVeiculo.toString())
-        ]);
-        
-        setPessoa(Array.isArray(pessoaResponse) ? pessoaResponse[0] : pessoaResponse);
-        setVeiculo(veiculoResponse);
-      } catch (error) {
-        console.error("Erro ao buscar detalhes:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchDetails();
-  }, [deslocamento.idPessoa, deslocamento.idVeiculo]);
-
+export function DeslocamentoDetails({ deslocamento, onBack, onEdit, onFinalizar }: DeslocamentoDetailsProps) {
   const formatDateTime = (date: Date | null | undefined) => {
     if (!date) return 'Não informado';
     return new Date(date).toLocaleString('pt-BR');
   };
 
   const isDeslocamentoFinalizado = deslocamento.kmFinal !== undefined && deslocamento.kmFinal !== null;
-
-  if (loading) {
-    return <div className="flex justify-center items-center h-64">Carregando detalhes...</div>;
-  }
 
   return (
     <div className="space-y-6">
@@ -65,10 +35,18 @@ export function DeslocamentoDetails({ deslocamento, onBack, onEdit }: Deslocamen
             </p>
           </div>
         </div>
-        <Button onClick={onEdit} className="bg-blue-600 hover:bg-blue-700">
-          <Edit className="h-4 w-4 mr-2" />
-          Editar
-        </Button>
+        <div className="flex gap-2">
+          {!isDeslocamentoFinalizado && onFinalizar && (
+            <Button onClick={onFinalizar} className="bg-green-600 hover:bg-green-700">
+              <CheckCircle className="h-4 w-4 mr-2" />
+              Finalizar
+            </Button>
+          )}
+          <Button onClick={onEdit} className="bg-blue-600 hover:bg-blue-700">
+            <Edit className="h-4 w-4 mr-2" />
+            Editar
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -85,14 +63,17 @@ export function DeslocamentoDetails({ deslocamento, onBack, onEdit }: Deslocamen
             <div>
               <label className="text-sm font-medium text-gray-500">Pessoa</label>
               <p className="text-lg">
-                {pessoa ? `${pessoa.nome} (ID: ${pessoa.id})` : `ID: ${deslocamento.idPessoa}`}
+                {deslocamento.nomePessoa || `ID: ${deslocamento.idPessoa}`}
               </p>
             </div>
             
             <div>
               <label className="text-sm font-medium text-gray-500">Veículo</label>
               <p className="text-lg">
-                {veiculo ? `${veiculo.marca} ${veiculo.modelo} (${veiculo.placa})` : `ID: ${deslocamento.idVeiculo}`}
+                {deslocamento.placaVeiculo && deslocamento.modeloVeiculo 
+                  ? `${deslocamento.placaVeiculo} - ${deslocamento.modeloVeiculo}`
+                  : `ID: ${deslocamento.idVeiculo}`
+                }
               </p>
             </div>
 
@@ -107,7 +88,6 @@ export function DeslocamentoDetails({ deslocamento, onBack, onEdit }: Deslocamen
           </CardContent>
         </Card>
 
-        {/* Restante do seu componente permanece igual */}
         <Card>
           <CardHeader>
             <CardTitle>Dados do Trajeto</CardTitle>

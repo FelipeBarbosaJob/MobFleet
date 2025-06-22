@@ -61,6 +61,8 @@ class VeiculoController {
       res.status(500).json({ success: false, message: 'Erro ao excluir veículo', error: error.message });
     }
   }
+
+
 }
 
 
