@@ -1,4 +1,3 @@
-
 export const authService = {
   setToken(token: string): void {
     localStorage.setItem('authToken', token);
@@ -11,6 +10,7 @@ export const authService = {
   clearToken(): void {
     localStorage.removeItem('authToken');
     localStorage.removeItem('currentUser');
+    localStorage.removeItem('rememberMe');
   },
 
   setCurrentUser(user: any): void {
@@ -20,6 +20,14 @@ export const authService = {
   getCurrentUser(): any | null {
     const user = localStorage.getItem('currentUser');
     return user ? JSON.parse(user) : null;
+  },
+
+  setRememberMe(remember: boolean): void {
+    localStorage.setItem('rememberMe', remember.toString());
+  },
+
+  getRememberMe(): boolean {
+    return localStorage.getItem('rememberMe') === 'true';
   },
 
   isAuthenticated(): boolean {

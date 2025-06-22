@@ -1,8 +1,10 @@
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +15,7 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [manterConectado, setManterConectado] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
@@ -20,48 +23,47 @@ const Login = () => {
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
-
     if (!email) {
       newErrors.email = "Email é obrigatório";
     } else if (!/\S+@\S+\.\S+/.test(email)) {
       newErrors.email = "Email inválido";
     }
-
     if (!senha) {
       newErrors.senha = "Senha é obrigatória";
     } else if (senha.length < 6) {
       newErrors.senha = "Senha deve ter pelo menos 6 caracteres";
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!validateForm()) return;
 
     setLoading(true);
     try {
       const response = await apiService.login(email, senha);
-      
+
       // Buscar dados completos do usuário
       const userData = await apiService.buscarPessoa('email', email);
       const user = Array.isArray(userData) ? userData[0] : userData;
       
       authService.setCurrentUser(user);
       
+      if (manterConectado) {
+        authService.setRememberMe(true);
+      }
+
       toast({
         title: "Login realizado com sucesso",
-        description: `Bem-vindo(a), ${user.nome}!`,
+        description: `Bem-vindo(a), ${user.nome}!`
       });
 
       // Verificar se é administrador ou usuário comum
       if (user.tipoPessoa === 'administrador') {
         navigate('/home');
       } else {
-        // Qualquer outro tipo de usuário vai para área de usuário
         navigate('/usuario');
       }
     } catch (error) {
@@ -79,9 +81,7 @@ const Login = () => {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold text-gray-900">
-            Sistema de Gestão
-          </CardTitle>
+          <CardTitle className="text-2xl font-bold text-gray-900">MobFleet</CardTitle>
           <p className="text-gray-600">Entre com suas credenciais</p>
         </CardHeader>
         <CardContent>
@@ -127,8 +127,19 @@ const Login = () => {
               {errors.senha && <p className="text-sm text-red-500">{errors.senha}</p>}
             </div>
 
-            <Button 
-              type="submit" 
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="manterConectado"
+                checked={manterConectado}
+                onCheckedChange={(checked) => setManterConectado(checked as boolean)}
+              />
+              <Label htmlFor="manterConectado" className="text-sm text-gray-600">
+                Manter-me conectado
+              </Label>
+            </div>
+
+            <Button
+              type="submit"
               className="w-full bg-blue-600 hover:bg-blue-700"
               disabled={loading}
             >

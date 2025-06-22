@@ -1,8 +1,11 @@
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Edit, Trash2 } from "lucide-react";
-import { Veiculo } from "@/types";
+import { Veiculo, Deslocamento } from "@/types";
+import { HistoricoDeslocamentos } from "./HistoricoDeslocamentos";
+import { apiService } from "@/services/apiService";
 
 interface VeiculoDetailsProps {
   veiculo: Veiculo;
@@ -12,6 +15,25 @@ interface VeiculoDetailsProps {
 }
 
 export function VeiculoDetails({ veiculo, onEdit, onDelete, onBack }: VeiculoDetailsProps) {
+  const [historicoDeslocamentos, setHistoricoDeslocamentos] = useState<Deslocamento[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadHistorico();
+  }, [veiculo.id]);
+
+  const loadHistorico = async () => {
+    try {
+      setLoading(true);
+      const historico = await apiService.getHistoricoDeslocamentosVeiculo(veiculo.id);
+      setHistoricoDeslocamentos(historico);
+    } catch (error) {
+      console.error('Erro ao carregar histórico:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -98,29 +120,28 @@ export function VeiculoDetails({ veiculo, onEdit, onDelete, onBack }: VeiculoDet
             <div>
               <label className="text-sm font-medium text-gray-500">Quilometragem</label>
               <p className="text-lg font-semibold text-gray-900">
-                {veiculo.KM != null ? veiculo.KM.toLocaleString() : 'N/A'} km
+                {veiculo.KM.toLocaleString()} km
               </p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Resumo Completo</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-gray-700 leading-relaxed">
-            Veículo <span className="font-semibold">{veiculo.marca} {veiculo.modelo}</span>, 
-            ano <span className="font-semibold">{veiculo.ano}</span>, 
-            cor <span className="font-semibold capitalize">{veiculo.cor}</span>, 
-            com placa <span className="font-semibold font-mono">{veiculo.placa}</span>. 
-            Tipo: <span className="font-semibold capitalize">{veiculo.tipo}</span>, 
-            combustível <span className="font-semibold capitalize">{veiculo.combustivel}</span>, 
-            com <span className="font-semibold">{veiculo.KM != null ? veiculo.KM.toLocaleString() : 'N/A'} km</span> rodados.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="mt-6">
+        {loading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <span className="ml-2">Carregando histórico...</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <HistoricoDeslocamentos 
+            deslocamentos={historicoDeslocamentos}
+            titulo={`Histórico de Deslocamentos - ${veiculo.placa}`}
+          />
+        )}
+      </div>
     </div>
   );
 }

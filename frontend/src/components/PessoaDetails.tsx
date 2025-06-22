@@ -1,9 +1,11 @@
-
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Edit, Trash2 } from "lucide-react";
-import { User } from "@/types";
+import { User, Deslocamento } from "@/types";
+import { HistoricoDeslocamentos } from "./HistoricoDeslocamentos";
+import { apiService } from "@/services/apiService";
 
 interface PessoaDetailsProps {
   pessoa: User;
@@ -13,6 +15,25 @@ interface PessoaDetailsProps {
 }
 
 export function PessoaDetails({ pessoa, onEdit, onDelete, onBack }: PessoaDetailsProps) {
+  const [historicoDeslocamentos, setHistoricoDeslocamentos] = useState<Deslocamento[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadHistorico();
+  }, [pessoa.id]);
+
+  const loadHistorico = async () => {
+    try {
+      setLoading(true);
+      const historico = await apiService.getHistoricoDeslocamentosPessoa(pessoa.id);
+      setHistoricoDeslocamentos(historico);
+    } catch (error) {
+      console.error('Erro ao carregar histórico:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -105,6 +126,22 @@ export function PessoaDetails({ pessoa, onEdit, onDelete, onBack }: PessoaDetail
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        {loading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <span className="ml-2">Carregando histórico...</span>
+            </CardContent>
+          </Card>
+        ) : (
+          <HistoricoDeslocamentos 
+            deslocamentos={historicoDeslocamentos}
+            titulo={`Histórico de Deslocamentos - ${pessoa.nome}`}
+          />
+        )}
       </div>
     </div>
   );

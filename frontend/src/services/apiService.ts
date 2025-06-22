@@ -313,9 +313,41 @@ export const apiService = {
       throw new Error(`Falha na busca filtrada: ${error instanceof Error ? error.message : String(error)}`);
     }
   },
-
+  //verificar se pessoa está em deslocamento
+  async verificarPessoaEmDeslocamento(idPessoa: number): Promise<boolean> {
+    try {
+      const deslocamentos = await this.getDeslocamentos();
+      return deslocamentos.some(d => d.idPessoa === idPessoa && !d.dataHoraFinal);
+    } catch (error) {
+      console.error('Erro ao verificar pessoa em deslocamento:', error);
+      return false;
+    }
+  },
+    // verificar se veículo está em deslocamento
+  async verificarVeiculoEmDeslocamento(idVeiculo: number): Promise<boolean> {
+    try {
+      const deslocamentos = await this.getDeslocamentos();
+      return deslocamentos.some(d => d.idVeiculo === idVeiculo && !d.dataHoraFinal);
+    } catch (error) {
+      console.error('Erro ao verificar veículo em deslocamento:', error);
+      return false;
+    }
+  },
   async createDeslocamento(data: CreateDeslocamentoRequest): Promise<Deslocamento> {
     try {
+
+       // Validar se pessoa já está em deslocamento
+      const pessoaEmDeslocamento = await this.verificarPessoaEmDeslocamento(data.idPessoa || 0);
+      if (pessoaEmDeslocamento) {
+        throw new Error('Esta pessoa já possui um deslocamento em andamento');
+      }
+
+      // Validar se veículo já está em deslocamento
+      const veiculoEmDeslocamento = await this.verificarVeiculoEmDeslocamento(data.idVeiculo);
+      if (veiculoEmDeslocamento) {
+        throw new Error('Este veículo já possui um deslocamento em andamento');
+      }
+      
       const response = await this.makeRequest('/deslocamentos', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -401,6 +433,28 @@ export const apiService = {
     } catch (error) {
       console.error(`Erro ao excluir deslocamento ${id}:`, error);
       throw new Error(`Falha ao excluir deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  },
+
+    //  buscar histórico de deslocamentos por pessoa
+  async getHistoricoDeslocamentosPessoa(idPessoa: number): Promise<Deslocamento[]> {
+    try {
+      const deslocamentos = await this.getDeslocamentos();
+      return deslocamentos.filter(d => d.idPessoa === idPessoa);
+    } catch (error) {
+      console.error('Erro ao buscar histórico da pessoa:', error);
+      return [];
+    }
+  },
+
+  //  buscar histórico de deslocamentos por veículo
+  async getHistoricoDeslocamentosVeiculo(idVeiculo: number): Promise<Deslocamento[]> {
+    try {
+      const deslocamentos = await this.getDeslocamentos();
+      return deslocamentos.filter(d => d.idVeiculo === idVeiculo);
+    } catch (error) {
+      console.error('Erro ao buscar histórico do veículo:', error);
+      return [];
     }
   },
 
