@@ -1,4 +1,6 @@
--- Banco de dados para o sistema de controle de veículos
+CREATE DATABASE teste;
+USE teste;
+
 CREATE TABLE pessoa (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
@@ -15,7 +17,7 @@ CREATE TABLE tipo_pessoa (
 
 CREATE TABLE cnh (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    categoria VARCHAR(1) NOT NULL,
+    categoria VARCHAR(3) NOT NULL,
     idPessoa INT NOT NULL,
     FOREIGN KEY (idPessoa) REFERENCES pessoa(id) ON DELETE CASCADE
 );
@@ -43,22 +45,23 @@ CREATE TABLE veiculo (
     dataCadastro DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE operacaokm (
+CREATE TABLE deslocamento (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    dataOperacao DATETIME,
-    KmInicial FLOAT NOT NULL,
-    KmFinal FLOAT,
-    kmPercorrido FLOAT
+    idPessoa INT NOT NULL,              
+    idVeiculo INT NOT NULL,              
+    kmInicial FLOAT NOT NULL,              
+    dataHoraInicial DATETIME NOT NULL,   
+    kmFinal FLOAT,                         
+    dataHoraFinal DATETIME,              
+    observacoes TEXT,                    
+    dataCadastro DATETIME DEFAULT CURRENT_TIMESTAMP,
+    deslocamentoKM FLOAT,
+    FOREIGN KEY (idPessoa) REFERENCES pessoa(id) ON DELETE RESTRICT,
+    FOREIGN KEY (idVeiculo) REFERENCES veiculo(id) ON DELETE RESTRICT
 );
-
-CREATE TABLE operacao (
+CREATE TABLE deslocamento_tipo (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    idVeiculo INT NOT NULL,
-    idPessoa INT NOT NULL,
-    idOperacaoKm INT NOT NULL,
-    descricao TEXT,
-    FOREIGN KEY (idVeiculo) REFERENCES veiculo(id) ON DELETE CASCADE,
-    FOREIGN KEY (idPessoa) REFERENCES pessoa(id) ON DELETE CASCADE,
-    FOREIGN KEY (idOperacaoKm) REFERENCES operacaokm(id) ON DELETE CASCADE
+    idDeslocamento INT NOT NULL,
+    tipo VARCHAR(50) NOT NULL, -- ida, volta, etc.
+    FOREIGN KEY (idDeslocamento) REFERENCES deslocamento(id) ON DELETE CASCADE
 );
-

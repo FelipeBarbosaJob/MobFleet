@@ -413,16 +413,16 @@ export const apiService = {
   },
 
   async updateDeslocamento(id: number, data: Partial<CreateDeslocamentoRequest>): Promise<Deslocamento> {
-    try {
-      const response = await this.makeRequest(`/deslocamentos/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
-      return this.mapDeslocamento(response.data || response);
-    } catch (error) {
-      console.error(`Erro ao atualizar deslocamento ${id}:`, error);
-      throw new Error(`Falha ao atualizar deslocamento: ${error instanceof Error ? error.message : String(error)}`);
-    }
+      try {
+        const response = await this.makeRequest(`/deslocamentos/${id}/editar`, {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        });
+        return this.mapDeslocamento(response.data || response);
+      } catch (error) {
+        console.error(`Erro ao atualizar deslocamento ${id}:`, error);
+        throw new Error(`Falha ao atualizar deslocamento: ${error instanceof Error ? error.message : String(error)}`);
+      }
   },
 
   async deleteDeslocamento(id: number): Promise<void> {
@@ -455,6 +455,29 @@ export const apiService = {
     } catch (error) {
       console.error('Erro ao buscar histórico do veículo:', error);
       return [];
+    }
+  },
+
+  // ==============================
+  // === RELATÓRIO EM EXCEL ===
+  // ==============================
+  async gerarRelatorioExcel(): Promise<Blob> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/relatorios/exportar-excel`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${authService.getToken()}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Erro ao gerar relatório Excel: ${response.status}`);
+      }
+
+      return await response.blob();
+    } catch (error) {
+      console.error('Erro ao baixar relatório Excel:', error);
+      throw error;
     }
   },
 

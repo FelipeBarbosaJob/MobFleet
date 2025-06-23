@@ -60,28 +60,63 @@ class DeslocamentoController {
         }
     }
 
-    // Editar deslocamento
     async editar(req, res) {
         try {
             const { id } = req.params;
             const updateData = req.body;
 
-            // Verifica se está tentando atualizar campos de finalização diretamente
-            if (updateData.kmFinal || updateData.dataHoraFinal) {
+            // 1️⃣ Validação básica do ID
+            if (!id || isNaN(id)) {
+                return res.status(400).json({ error: 'ID do deslocamento inválido' });
+            }
+
+            // 2️⃣ Verifica se há dados para atualizar
+            if (!updateData || Object.keys(updateData).length === 0) {
+                return res.status(400).json({ error: 'Nenhum dado fornecido para atualização' });
+            }
+
+            // 3️⃣ Define campos editáveis (todos podem ser alterados, mesmo após finalizado)
+            const camposPermitidos = [
+                'idPessoa', 
+                'idVeiculo', 
+                'kmInicial', 
+                'dataHoraInicial', 
+                'kmFinal', 
+                'dataHoraFinal', 
+                'observacoes'
+            ];
+
+            // 4️⃣ Filtra apenas campos permitidos (evita SQL injection ou campos inválidos)
+            const dadosFiltrados = {};
+            Object.keys(updateData).forEach(campo => {
+                if (camposPermitidos.includes(campo)) {
+                    dadosFiltrados[campo] = updateData[campo];
+                }
+            });
+
+            // 5️⃣ Se nenhum campo válido foi enviado
+            if (Object.keys(dadosFiltrados).length === 0) {
                 return res.status(400).json({ 
-                    error: 'Use a rota de finalização para atualizar kmFinal e dataHoraFinal' 
+                    error: 'Nenhum campo permitido para atualização foi fornecido',
+                    camposPermitidos 
                 });
             }
 
-            const affectedRows = await DeslocamentoModel.editarDeslocamento(id, updateData);
+            // 6️⃣ Chama o Model para atualizar
+            const affectedRows = await DeslocamentoModel.editarDeslocamento(id, dadosFiltrados);
             
             if (affectedRows === 0) {
-                return res.status(404).json({ error: 'Deslocamento não encontrado' });
+                return res.status(404).json({ error: 'Deslocamento não encontrado ou nenhum dado foi alterado' });
             }
             
-            res.json({ message: 'Deslocamento atualizado com sucesso' });
+            // 7️⃣ Retorna sucesso
+            res.json({ 
+                message: 'Deslocamento atualizado com sucesso',
+                camposAtualizados: Object.keys(dadosFiltrados) 
+            });
         } catch (error) {
-            res.status(500).json({ error: 'Erro ao atualizar deslocamento' });
+            console.error('Erro ao atualizar deslocamento:', error);
+            res.status(500).json({ error: 'Erro interno ao atualizar deslocamento' });
         }
     }
 

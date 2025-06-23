@@ -3,15 +3,22 @@ const db = require('../db/db');
 class DeslocamentoModel {
     
     async todosDeslocamentos() {
-        const [rows] = await db.query(`
-            SELECT 
-                *,
-                DATE_FORMAT(dataHoraInicial, '%d/%m/%Y %H:%i:%s') AS dataHoraInicialBR,
-                DATE_FORMAT(dataHoraFinal, '%d/%m/%Y %H:%i:%s') AS dataHoraFinalBR
-            FROM deslocamento
-        `);
-        return rows;
+    const [rows] = await db.query(`
+        SELECT 
+            d.*, 
+            DATE_FORMAT(d.dataHoraInicial, '%d/%m/%Y %H:%i:%s') AS dataHoraInicialBR,
+            DATE_FORMAT(d.dataHoraFinal, '%d/%m/%Y %H:%i:%s') AS dataHoraFinalBR,
+            p.nome AS nomePessoa,
+            v.placa AS placaVeiculo,
+            v.modelo AS modeloVeiculo
+        FROM deslocamento d
+        LEFT JOIN pessoa p ON d.idPessoa = p.id
+        LEFT JOIN veiculo v ON d.idVeiculo = v.id
+        ORDER BY d.dataHoraInicial DESC
+    `);
+    return rows;
     }
+
 
     async buscarDeslocamento(id) {
         const [rows] = await db.query('SELECT * FROM deslocamento WHERE id = ?', [id]);
@@ -20,32 +27,87 @@ class DeslocamentoModel {
 
 
     async crearDeslocamento({ idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes }) {
-        const [result] = await db.query(
-            'INSERT INTO deslocamento (idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes) VALUES (?, ?, ?, ?, ?)',
-            [idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes]
-        );
-        return result.insertId;
+    // Verifica se a pessoa já está em um deslocamento ativo
+    const [pessoaEmUso] = await db.query(
+        'SELECT id FROM deslocamento WHERE idPessoa = ? AND dataHoraFinal IS NULL',
+        [idPessoa]
+    );
+    if (pessoaEmUso.length > 0) {
+        throw new Error('Esta pessoa já está em um deslocamento em andamento.');
     }
 
-    // Método específico para finalizar o deslocamento
+    // Verifica se o veículo já está em um deslocamento ativo
+    const [veiculoEmUso] = await db.query(
+        'SELECT id FROM deslocamento WHERE idVeiculo = ? AND dataHoraFinal IS NULL',
+        [idVeiculo]
+    );
+    if (veiculoEmUso.length > 0) {
+        throw new Error('Este veículo já está em um deslocamento em andamento.');
+    }
+
+    // Busca o KM atual do veículo
+    const [veiculoInfo] = await db.query(
+        'SELECT KM FROM veiculo WHERE id = ?',
+        [idVeiculo]
+    );
+    if (veiculoInfo.length === 0) {
+        throw new Error('Veículo não encontrado.');
+    }
+
+    const kmAtual = veiculoInfo[0].KM;
+
+    if (kmInicial < kmAtual) {
+        throw new Error(`O KM inicial informado (${kmInicial}) não pode ser menor que o KM atual do veículo (${kmAtual}).`);
+    }
+
+    // Insere o deslocamento
+    const [result] = await db.query(
+        'INSERT INTO deslocamento (idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes) VALUES (?, ?, ?, ?, ?)',
+        [idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes]
+    );
+
+    return result.insertId;
+    }
+      
+
+
     async finalizarDeslocamento(id, { kmFinal, dataHoraFinal, observacoes }) {
-        // Primeiro busca o deslocamento para calcular a quilometragem
-        const deslocamento = await this.buscarDeslocamento(id);
-        if (!deslocamento) {
-            throw new Error('Deslocamento não encontrado');
-        }
-        
-        const deslocamentoKM = kmFinal - deslocamento.kmInicial;
-        
-        const [result] = await db.query(
-            'UPDATE deslocamento SET kmFinal = ?, dataHoraFinal = ?, observacoes = ?, deslocamentoKM = ? WHERE id = ?',
-            [kmFinal, dataHoraFinal, observacoes, deslocamentoKM, id]
-        );
-        return result.affectedRows;
+    // Busca deslocamento existente
+    const deslocamento = await this.buscarDeslocamento(id);
+    if (!deslocamento) {
+        throw new Error('Deslocamento não encontrado');
     }
 
-    // Método genérico para editar qualquer campo
-    async editarDeslocamento(id, { idPessoa, idVeiculo, kmInicial, dataHoraInicial, kmFinal, dataHoraFinal, observacoes }) {
+    const deslocamentoKM = kmFinal - deslocamento.kmInicial;
+
+    // Atualiza deslocamento
+    const [result] = await db.query(
+        'UPDATE deslocamento SET kmFinal = ?, dataHoraFinal = ?, observacoes = ?, deslocamentoKM = ? WHERE id = ?',
+        [kmFinal, dataHoraFinal, observacoes, deslocamentoKM, id]
+    );
+
+    // Atualiza KM do veículo
+    await db.query(
+        'UPDATE veiculo SET KM = ? WHERE id = ?',
+        [kmFinal, deslocamento.idVeiculo]
+    );
+
+    return result.affectedRows;
+    }
+
+    //
+    async editarDeslocamento(id, camposParaAtualizar) {
+        // Extrai apenas os campos que foram fornecidos no objeto
+        const { 
+            idPessoa, 
+            idVeiculo, 
+            kmInicial, 
+            dataHoraInicial, 
+            kmFinal, 
+            dataHoraFinal, 
+            observacoes 
+        } = camposParaAtualizar;
+
         const [result] = await db.query(
             `UPDATE deslocamento SET 
                 idPessoa = COALESCE(?, idPessoa),
@@ -55,11 +117,11 @@ class DeslocamentoModel {
                 kmFinal = COALESCE(?, kmFinal),
                 dataHoraFinal = COALESCE(?, dataHoraFinal),
                 observacoes = COALESCE(?, observacoes)
-             WHERE id = ?`,
+            WHERE id = ?`,
             [idPessoa, idVeiculo, kmInicial, dataHoraInicial, kmFinal, dataHoraFinal, observacoes, id]
         );
         return result.affectedRows;
-    }
+}
 
     async deletarDeslocamento(id) {
         const [result] = await db.query('DELETE FROM deslocamento WHERE id = ?', [id]);

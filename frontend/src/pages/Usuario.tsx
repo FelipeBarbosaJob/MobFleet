@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { authService } from "@/services/authService";
 import { apiService } from "@/services/apiService";
 import { Deslocamento } from "@/types";
-import { IniciarDeslocamentoDialog } from "@/components/IniciarDeslocamentoDialog";
+import IniciarDeslocamentoDialog from "@/components/IniciarDeslocamentoDialog";
 import { FinalizarDeslocamentoDialog } from "@/components/FinalizarDeslocamentoDialog";
 
 const Usuario = () => {

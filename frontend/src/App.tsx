@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard";
 import Pessoas from "./pages/Pessoas";
 import Veiculos from "./pages/Veiculos";
 import Deslocamentos from "./pages/Deslocamentos";
+import Relatorios from "./pages/Relatorios";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -65,6 +66,7 @@ const App = () => (
             <Route path="pessoas" element={<Pessoas />} />
             <Route path="veiculos" element={<Veiculos />} />
             <Route path="deslocamentos" element={<Deslocamentos />} />
+            <Route path="relatorios" element={<Relatorios />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

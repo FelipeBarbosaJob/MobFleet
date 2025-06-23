@@ -6,7 +6,7 @@ const DeslocamentoController = require('../controllers/deslocamentoController');
 router.get('/', DeslocamentoController.listarTodos); // Listar todos
 router.post('/', DeslocamentoController.criar); // Criar novo
 router.put('/:id/finalizar', DeslocamentoController.finalizar); // Finalizar deslocamento
-router.put('/:id', DeslocamentoController.editar); // Editar deslocamento
+router.put('/:id/editar', DeslocamentoController.editar);
 router.delete('/:id', DeslocamentoController.deletar); // Deletar deslocamento
 router.get('/buscar', DeslocamentoController.buscarComFiltros); // Busca com filtros
 

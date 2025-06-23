@@ -21,11 +21,15 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
   const [formData, setFormData] = useState({
     idPessoa: deslocamento?.idPessoa || 0,
     idVeiculo: deslocamento?.idVeiculo || 0,
-    kmInicial: deslocamento?.kmInicial || 0,
+    kmInicial: deslocamento?.kmInicial || "",
     dataHoraInicial: deslocamento?.dataHoraInicial ? 
       new Date(deslocamento.dataHoraInicial).toISOString().slice(0, 16) : 
       new Date().toISOString().slice(0, 16),
     observacoes: deslocamento?.observacoes || "",
+    // Campos para finalização se existirem
+    kmFinal: deslocamento?.kmFinal || "",
+    dataHoraFinal: deslocamento?.dataHoraFinal ? 
+      new Date(deslocamento.dataHoraFinal).toISOString().slice(0, 16) : "",
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -59,12 +63,22 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
       newErrors.idVeiculo = "Veículo é obrigatório";
     }
 
-    if (formData.kmInicial < 0) {
-      newErrors.kmInicial = "KM inicial deve ser um número positivo";
+    if (formData.kmInicial === "" || Number(formData.kmInicial) < 0) {
+      newErrors.kmInicial = "KM inicial é obrigatório e deve ser um número positivo";
     }
 
     if (!formData.dataHoraInicial) {
       newErrors.dataHoraInicial = "Data e hora inicial são obrigatórias";
+    }
+
+    // Validação para finalização se estiver sendo editada
+    if (deslocamento && formData.kmFinal) {
+      if (Number(formData.kmFinal) <= Number(formData.kmInicial)) {
+        newErrors.kmFinal = "KM final deve ser maior que o KM inicial";
+      }
+      if (!formData.dataHoraFinal) {
+        newErrors.dataHoraFinal = "Data e hora final são obrigatórias quando KM final é informado";
+      }
     }
 
     setErrors(newErrors);
@@ -75,10 +89,20 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
     e.preventDefault();
     
     if (validateForm()) {
-      const dataToSend = {
-        ...formData,
+      const dataToSend: any = {
+        idPessoa: formData.idPessoa,
+        idVeiculo: formData.idVeiculo,
+        kmInicial: Number(formData.kmInicial),
         dataHoraInicial: new Date(formData.dataHoraInicial).toISOString(),
+        observacoes: formData.observacoes,
       };
+
+      // Se há dados de finalização, incluir
+      if (formData.kmFinal && formData.dataHoraFinal) {
+        dataToSend.kmFinal = Number(formData.kmFinal);
+        dataToSend.dataHoraFinal = new Date(formData.dataHoraFinal).toISOString();
+      }
+
       onSave(dataToSend);
     }
   };
@@ -153,9 +177,10 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                   id="kmInicial"
                   type="number"
                   value={formData.kmInicial}
-                  onChange={(e) => handleInputChange('kmInicial', parseFloat(e.target.value) || 0)}
+                  onChange={(e) => handleInputChange('kmInicial', e.target.value)}
                   min="0"
                   step="0.1"
+                  placeholder="Digite o KM inicial"
                   className={errors.kmInicial ? "border-red-500" : ""}
                 />
                 {errors.kmInicial && <p className="text-sm text-red-500">{errors.kmInicial}</p>}
@@ -172,6 +197,37 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                 />
                 {errors.dataHoraInicial && <p className="text-sm text-red-500">{errors.dataHoraInicial}</p>}
               </div>
+
+              {deslocamento && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="kmFinal">KM Final</Label>
+                    <Input
+                      id="kmFinal"
+                      type="number"
+                      value={formData.kmFinal}
+                      onChange={(e) => handleInputChange('kmFinal', e.target.value)}
+                      min={Number(formData.kmInicial) + 1}
+                      step="0.1"
+                      placeholder="Digite o KM final"
+                      className={errors.kmFinal ? "border-red-500" : ""}
+                    />
+                    {errors.kmFinal && <p className="text-sm text-red-500">{errors.kmFinal}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="dataHoraFinal">Data e Hora Final</Label>
+                    <Input
+                      id="dataHoraFinal"
+                      type="datetime-local"
+                      value={formData.dataHoraFinal}
+                      onChange={(e) => handleInputChange('dataHoraFinal', e.target.value)}
+                      className={errors.dataHoraFinal ? "border-red-500" : ""}
+                    />
+                    {errors.dataHoraFinal && <p className="text-sm text-red-500">{errors.dataHoraFinal}</p>}
+                  </div>
+                </>
+              )}
 
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="observacoes">Observações</Label>

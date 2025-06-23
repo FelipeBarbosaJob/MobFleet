@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Deslocamento } from "@/types";
+import { useToast } from "@/hooks/use-toast";
 
 interface FinalizarDeslocamentoDialogProps {
   open: boolean;
@@ -25,14 +27,42 @@ export const FinalizarDeslocamentoDialog = ({
   onFinalizar,
 }: FinalizarDeslocamentoDialogProps) => {
   const [kmFinal, setKmFinal] = useState("");
+  const [dataHoraFinal, setDataHoraFinal] = useState(
+    new Date().toISOString().slice(0, 16)
+  );
   const [observacoes, setObservacoes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showKmWarning, setShowKmWarning] = useState(false);
+  const { toast } = useToast();
+
+  const handleKmChange = (value: string) => {
+    setKmFinal(value);
+    
+    if (value && Number(value) <= deslocamento.kmInicial) {
+      setShowKmWarning(true);
+    } else {
+      setShowKmWarning(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!kmFinal || Number(kmFinal) <= deslocamento.kmInicial) {
-      alert("KM final deve ser maior que o KM inicial");
+      toast({
+        title: "KM inválido",
+        description: "KM final deve ser maior que o KM inicial",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!dataHoraFinal) {
+      toast({
+        title: "Data obrigatória",
+        description: "Data e hora final são obrigatórias",
+        variant: "destructive"
+      });
       return;
     }
 
@@ -40,17 +70,27 @@ export const FinalizarDeslocamentoDialog = ({
     try {
       await onFinalizar(deslocamento.id, {
         kmFinal: Number(kmFinal),
-        dataHoraFinal: new Date().toISOString(),
+        dataHoraFinal: new Date(dataHoraFinal).toISOString(),
         observacoes,
       });
       onOpenChange(false);
       setKmFinal("");
+      setDataHoraFinal(new Date().toISOString().slice(0, 16));
       setObservacoes("");
+      setShowKmWarning(false);
     } catch (error) {
       console.error("Erro ao finalizar:", error);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Função para atualizar apenas a hora para a atual, mantendo a data
+  const updateToCurrentTime = () => {
+    const now = new Date();
+    const currentDate = dataHoraFinal.split('T')[0];
+    const currentTime = now.toTimeString().slice(0, 5);
+    setDataHoraFinal(`${currentDate}T${currentTime}`);
   };
 
   return (
@@ -64,15 +104,44 @@ export const FinalizarDeslocamentoDialog = ({
             <Label>KM Inicial: {deslocamento.kmInicial}</Label>
           </div>
           <div>
-            <Label htmlFor="kmFinal">KM Final</Label>
+            <Label htmlFor="kmFinal">KM Final *</Label>
             <Input
               id="kmFinal"
               type="number"
               value={kmFinal}
-              onChange={(e) => setKmFinal(e.target.value)}
+              onChange={(e) => handleKmChange(e.target.value)}
               min={deslocamento.kmInicial + 1}
+              step="0.1"
               required
+              className={showKmWarning ? "border-yellow-500" : ""}
             />
+            {showKmWarning && (
+              <p className="text-sm text-yellow-600 mt-1">
+                ⚠️ KM final deve ser maior que o KM inicial ({deslocamento.kmInicial})
+              </p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="dataHoraFinal">Data e Hora Final *</Label>
+            <div className="flex space-x-2">
+              <Input
+                id="dataHoraFinal"
+                type="datetime-local"
+                value={dataHoraFinal}
+                onChange={(e) => setDataHoraFinal(e.target.value)}
+                required
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={updateToCurrentTime}
+                className="px-3"
+                title="Atualizar para hora atual"
+              >
+                🕒
+              </Button>
+            </div>
           </div>
           <div>
             <Label htmlFor="observacoes">Observações</Label>
@@ -91,7 +160,7 @@ export const FinalizarDeslocamentoDialog = ({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || showKmWarning}>
               {loading ? "Finalizando..." : "Finalizar"}
             </Button>
           </div>
@@ -100,3 +169,4 @@ export const FinalizarDeslocamentoDialog = ({
     </Dialog>
   );
 };
+

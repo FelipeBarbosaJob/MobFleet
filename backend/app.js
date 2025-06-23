@@ -5,6 +5,7 @@ const pessoaRoutes = require('./routes/pessoaRoutes');
 const veiculoRoutes = require('./routes/veiculoRoutes');
 const deslocamentoRouter = require('./routes/deslocamentoRoutes');
 const loginRouter = require('./routes/loginRoutes');
+const relatorioRoutes = require('./routes/relatorioRoutes');
 const app = express();
 
 app.use(cors({ origin: '*' }));
@@ -14,6 +15,7 @@ app.use('/pessoas', pessoaRoutes);
 app.use('/veiculos', veiculoRoutes);
 app.use('/deslocamentos', deslocamentoRouter);
 app.use('/login', loginRouter);
+app.use('/relatorios', relatorioRoutes);
 
 
 module.exports = app;

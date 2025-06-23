@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,11 +21,11 @@ interface IniciarDeslocamentoDialogProps {
   onIniciar: (data: any) => void;
 }
 
-export function IniciarDeslocamentoDialog({ 
+const IniciarDeslocamentoDialog = ({ 
   open, 
   onOpenChange, 
   onIniciar 
-}: IniciarDeslocamentoDialogProps) {
+}: IniciarDeslocamentoDialogProps) => {
   const [formData, setFormData] = useState({
     idVeiculo: 0,
     kmInicial: 0,
@@ -160,4 +159,6 @@ export function IniciarDeslocamentoDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};
+
+export default IniciarDeslocamentoDialog;
