@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Plus, Edit, Trash2, Users } from "lucide-react";
 import { PessoaForm } from "@/components/PessoaForm";
 import { PessoaDetails } from "@/components/PessoaDetails";
+import { ViewToggle } from "@/components/ViewToggle";
 import { useToast } from "@/hooks/use-toast";
 import { User } from "@/types";
 import { apiService } from "@/services/apiService";
@@ -18,6 +18,7 @@ const Pessoas = () => {
   const [editingPessoa, setEditingPessoa] = useState<User | null>(null);
   const [selectedPessoa, setSelectedPessoa] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -104,6 +105,110 @@ const Pessoas = () => {
     }
   };
 
+  const renderPessoaCard = (pessoa: User) => (
+    <Card 
+      key={pessoa.id} 
+      className="hover:shadow-lg transition-shadow cursor-pointer"
+      onClick={() => setSelectedPessoa(pessoa)}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start">
+          <CardTitle className="text-lg font-semibold text-gray-900">
+            {pessoa.nome}
+          </CardTitle>
+          <Badge variant={pessoa.ativo ? "default" : "secondary"}>
+            {pessoa.ativo ? "Ativo" : "Inativo"}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <p className="text-sm text-gray-600">CPF: {pessoa.cpf}</p>
+        <p className="text-sm text-gray-600">Email: {pessoa.email}</p>
+        <p className="text-sm text-gray-600">Tipo: {pessoa.tipoPessoa}</p>
+        <p className="text-sm text-gray-600">CNH: {pessoa.categoriaCnh}</p>
+        
+        <div className="flex gap-2 pt-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleEditPessoa(pessoa);
+            }}
+          >
+            <Edit className="h-3 w-3 mr-1" />
+            Editar
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDeletePessoa(pessoa);
+            }}
+            className="text-red-600 hover:text-red-700"
+          >
+            <Trash2 className="h-3 w-3 mr-1" />
+            Excluir
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  const renderPessoaListItem = (pessoa: User) => (
+    <div 
+      key={pessoa.id}
+      className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer flex justify-between items-center"
+      onClick={() => setSelectedPessoa(pessoa)}
+    >
+      <div className="flex-1 grid grid-cols-4 gap-4">
+        <div>
+          <p className="font-semibold">{pessoa.nome}</p>
+          <Badge variant={pessoa.ativo ? "default" : "secondary"} className="mt-1">
+            {pessoa.ativo ? "Ativo" : "Inativo"}
+          </Badge>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">CPF: {pessoa.cpf}</p>
+          <p className="text-sm text-gray-600">Email: {pessoa.email}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">Tipo: {pessoa.tipoPessoa}</p>
+          <p className="text-sm text-gray-600">CNH: {pessoa.categoriaCnh}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">Telefone: {pessoa.telefone}</p>
+        </div>
+      </div>
+      <div className="flex gap-2 ml-4">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleEditPessoa(pessoa);
+          }}
+        >
+          <Edit className="h-3 w-3 mr-1" />
+          Editar
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleDeletePessoa(pessoa);
+          }}
+          className="text-red-600 hover:text-red-700"
+        >
+          <Trash2 className="h-3 w-3 mr-1" />
+          Excluir
+        </Button>
+      </div>
+    </div>
+  );
+
   if (showForm) {
     return (
       <PessoaForm
@@ -146,10 +251,13 @@ const Pessoas = () => {
           <h1 className="text-3xl font-bold text-gray-900">Pessoas</h1>
           <p className="text-gray-600 mt-2">Gerenciar cadastro de pessoas</p>
         </div>
-        <Button onClick={() => setShowForm(true)} className="bg-blue-600 hover:bg-blue-700">
-          <Plus className="h-4 w-4 mr-2" />
-          Cadastrar Pessoa
-        </Button>
+        <div className="flex gap-4 items-center">
+          <ViewToggle view={viewMode} onViewChange={setViewMode} />
+          <Button onClick={() => setShowForm(true)} className="bg-blue-600 hover:bg-blue-700">
+            <Plus className="h-4 w-4 mr-2" />
+            Cadastrar Pessoa
+          </Button>
+        </div>
       </div>
 
       <div className="relative">
@@ -162,58 +270,15 @@ const Pessoas = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredPessoas.map((pessoa) => (
-          <Card 
-            key={pessoa.id} 
-            className="hover:shadow-lg transition-shadow cursor-pointer"
-            onClick={() => setSelectedPessoa(pessoa)}
-          >
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-start">
-                <CardTitle className="text-lg font-semibold text-gray-900">
-                  {pessoa.nome}
-                </CardTitle>
-                <Badge variant={pessoa.ativo ? "default" : "secondary"}>
-                  {pessoa.ativo ? "Ativo" : "Inativo"}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="text-sm text-gray-600">CPF: {pessoa.cpf}</p>
-              <p className="text-sm text-gray-600">Email: {pessoa.email}</p>
-              <p className="text-sm text-gray-600">Tipo: {pessoa.tipoPessoa}</p>
-              <p className="text-sm text-gray-600">CNH: {pessoa.categoriaCnh}</p>
-              
-              <div className="flex gap-2 pt-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleEditPessoa(pessoa);
-                  }}
-                >
-                  <Edit className="h-3 w-3 mr-1" />
-                  Editar
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeletePessoa(pessoa);
-                  }}
-                  className="text-red-600 hover:text-red-700"
-                >
-                  <Trash2 className="h-3 w-3 mr-1" />
-                  Excluir
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredPessoas.map(renderPessoaCard)}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredPessoas.map(renderPessoaListItem)}
+        </div>
+      )}
 
       {filteredPessoas.length === 0 && !loading && (
         <div className="text-center py-12">

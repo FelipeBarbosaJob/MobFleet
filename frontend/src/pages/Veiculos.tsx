@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Plus, Edit, Trash2, Car } from "lucide-react";
 import { VeiculoForm } from "@/components/VeiculoForm";
 import { VeiculoDetails } from "@/components/VeiculoDetails";
+import { ViewToggle } from "@/components/ViewToggle";
 import { useToast } from "@/hooks/use-toast";
 import { Veiculo } from "@/types";
 import { apiService } from "@/services/apiService";
@@ -18,6 +18,7 @@ const Veiculos = () => {
   const [editingVeiculo, setEditingVeiculo] = useState<Veiculo | null>(null);
   const [selectedVeiculo, setSelectedVeiculo] = useState<Veiculo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -104,6 +105,115 @@ const Veiculos = () => {
     }
   };
 
+  const renderVeiculoCard = (veiculo: Veiculo) => (
+    <Card 
+      key={veiculo.id} 
+      className="hover:shadow-lg transition-shadow cursor-pointer"
+      onClick={() => setSelectedVeiculo(veiculo)}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start">
+          <CardTitle className="text-lg font-semibold text-gray-900">
+            {veiculo.placa}
+          </CardTitle>
+          <Badge variant="outline" className="capitalize">
+            {veiculo.tipo}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <p className="text-sm text-gray-600">
+          <span className="font-medium">{veiculo.marca}</span> {veiculo.modelo}
+        </p>
+        <p className="text-sm text-gray-600">Ano: {veiculo.ano}</p>
+        <p className="text-sm text-gray-600">Cor: {veiculo.cor}</p>
+        <p className="text-sm text-gray-600">KM: {veiculo.KM.toLocaleString()}</p>
+        <p className="text-sm text-gray-600 capitalize">Combustível: {veiculo.combustivel}</p>
+        
+        <div className="flex gap-2 pt-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleEditVeiculo(veiculo);
+            }}
+          >
+            <Edit className="h-3 w-3 mr-1" />
+            Editar
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDeleteVeiculo(veiculo);
+            }}
+            className="text-red-600 hover:text-red-700"
+          >
+            <Trash2 className="h-3 w-3 mr-1" />
+            Excluir
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  const renderVeiculoListItem = (veiculo: Veiculo) => (
+    <div 
+      key={veiculo.id}
+      className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer flex justify-between items-center"
+      onClick={() => setSelectedVeiculo(veiculo)}
+    >
+      <div className="flex-1 grid grid-cols-4 gap-4">
+        <div>
+          <p className="font-semibold">{veiculo.placa}</p>
+          <Badge variant="outline" className="capitalize mt-1">
+            {veiculo.tipo}
+          </Badge>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">{veiculo.marca}</span> {veiculo.modelo}
+          </p>
+          <p className="text-sm text-gray-600">Ano: {veiculo.ano}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">Cor: {veiculo.cor}</p>
+          <p className="text-sm text-gray-600 capitalize">Combustível: {veiculo.combustivel}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">KM: {veiculo.KM.toLocaleString()}</p>
+        </div>
+      </div>
+      <div className="flex gap-2 ml-4">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleEditVeiculo(veiculo);
+          }}
+        >
+          <Edit className="h-3 w-3 mr-1" />
+          Editar
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleDeleteVeiculo(veiculo);
+          }}
+          className="text-red-600 hover:text-red-700"
+        >
+          <Trash2 className="h-3 w-3 mr-1" />
+          Excluir
+        </Button>
+      </div>
+    </div>
+  );
+
   if (showForm) {
     return (
       <VeiculoForm
@@ -146,10 +256,13 @@ const Veiculos = () => {
           <h1 className="text-3xl font-bold text-gray-900">Veículos</h1>
           <p className="text-gray-600 mt-2">Gerenciar cadastro de veículos</p>
         </div>
-        <Button onClick={() => setShowForm(true)} className="bg-blue-600 hover:bg-blue-700">
-          <Plus className="h-4 w-4 mr-2" />
-          Cadastrar Veículo
-        </Button>
+        <div className="flex gap-4 items-center">
+          <ViewToggle view={viewMode} onViewChange={setViewMode} />
+          <Button onClick={() => setShowForm(true)} className="bg-blue-600 hover:bg-blue-700">
+            <Plus className="h-4 w-4 mr-2" />
+            Cadastrar Veículo
+          </Button>
+        </div>
       </div>
 
       <div className="relative">
@@ -162,61 +275,15 @@ const Veiculos = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredVeiculos.map((veiculo) => (
-          <Card 
-            key={veiculo.id} 
-            className="hover:shadow-lg transition-shadow cursor-pointer"
-            onClick={() => setSelectedVeiculo(veiculo)}
-          >
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-start">
-                <CardTitle className="text-lg font-semibold text-gray-900">
-                  {veiculo.placa}
-                </CardTitle>
-                <Badge variant="outline" className="capitalize">
-                  {veiculo.tipo}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="text-sm text-gray-600">
-                <span className="font-medium">{veiculo.marca}</span> {veiculo.modelo}
-              </p>
-              <p className="text-sm text-gray-600">Ano: {veiculo.ano}</p>
-              <p className="text-sm text-gray-600">Cor: {veiculo.cor}</p>
-              <p className="text-sm text-gray-600">KM: {veiculo.KM != null ? veiculo.KM.toLocaleString() : 'N/A'}</p> 
-              <p className="text-sm text-gray-600 capitalize">Combustível: {veiculo.combustivel}</p>
-              
-              <div className="flex gap-2 pt-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleEditVeiculo(veiculo);
-                  }}
-                >
-                  <Edit className="h-3 w-3 mr-1" />
-                  Editar
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteVeiculo(veiculo);
-                  }}
-                  className="text-red-600 hover:text-red-700"
-                >
-                  <Trash2 className="h-3 w-3 mr-1" />
-                  Excluir
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredVeiculos.map(renderVeiculoCard)}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredVeiculos.map(renderVeiculoListItem)}
+        </div>
+      )}
 
       {filteredVeiculos.length === 0 && !loading && (
         <div className="text-center py-12">

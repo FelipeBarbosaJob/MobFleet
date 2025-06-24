@@ -140,6 +140,7 @@ export function PessoaDetails({ pessoa, onEdit, onDelete, onBack }: PessoaDetail
           <HistoricoDeslocamentos 
             deslocamentos={historicoDeslocamentos}
             titulo={`Histórico de Deslocamentos - ${pessoa.nome}`}
+            showVeiculo={true}
           />
         )}
       </div>

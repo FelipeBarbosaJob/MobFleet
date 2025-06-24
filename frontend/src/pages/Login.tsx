@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { apiService } from "@/services/apiService";
@@ -18,6 +18,7 @@ const Login = () => {
   const [manterConectado, setManterConectado] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loginError, setLoginError] = useState("");
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -39,6 +40,7 @@ const Login = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginError("");
     if (!validateForm()) return;
 
     setLoading(true);
@@ -67,11 +69,7 @@ const Login = () => {
         navigate('/usuario');
       }
     } catch (error) {
-      toast({
-        title: "Erro no login",
-        description: "Email ou senha incorretos",
-        variant: "destructive"
-      });
+      setLoginError("Email ou senha incorretos");
     } finally {
       setLoading(false);
     }
@@ -85,6 +83,16 @@ const Login = () => {
           <p className="text-gray-600">Entre com suas credenciais</p>
         </CardHeader>
         <CardContent>
+          {loginError && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-sm text-red-800 font-medium">Erro no login</p>
+                <p className="text-sm text-red-700">{loginError}</p>
+              </div>
+            </div>
+          )}
+          
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

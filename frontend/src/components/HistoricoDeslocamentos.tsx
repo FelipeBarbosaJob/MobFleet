@@ -1,14 +1,22 @@
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Clock } from "lucide-react";
+import { Calendar, MapPin, Clock, Car, User } from "lucide-react";
 import { Deslocamento } from "@/types";
 
 interface HistoricoDeslocamentosProps {
   deslocamentos: Deslocamento[];
   titulo: string;
+  showVeiculo?: boolean;
+  showPessoa?: boolean;
 }
 
-export function HistoricoDeslocamentos({ deslocamentos, titulo }: HistoricoDeslocamentosProps) {
+export function HistoricoDeslocamentos({ 
+  deslocamentos, 
+  titulo, 
+  showVeiculo = false, 
+  showPessoa = false 
+}: HistoricoDeslocamentosProps) {
   const formatDateTime = (date: Date | null | undefined) => {
     if (!date) return 'Não informado';
     return new Date(date).toLocaleString('pt-BR');
@@ -35,6 +43,25 @@ export function HistoricoDeslocamentos({ deslocamentos, titulo }: HistoricoDeslo
                     {deslocamento.dataHoraFinal ? "Finalizado" : "Em andamento"}
                   </Badge>
                 </div>
+                
+                {(showVeiculo || showPessoa) && (
+                  <div className="mb-3 pb-3 border-b">
+                    {showVeiculo && deslocamento.placaVeiculo && (
+                      <div className="flex items-center gap-2 text-sm text-gray-700">
+                        <Car className="h-4 w-4 text-blue-600" />
+                        <span className="font-medium">Veículo:</span> 
+                        {deslocamento.placaVeiculo} - {deslocamento.modeloVeiculo}
+                      </div>
+                    )}
+                    {showPessoa && deslocamento.nomePessoa && (
+                      <div className="flex items-center gap-2 text-sm text-gray-700">
+                        <User className="h-4 w-4 text-green-600" />
+                        <span className="font-medium">Pessoa:</span> 
+                        {deslocamento.nomePessoa}
+                      </div>
+                    )}
+                  </div>
+                )}
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                   <div className="space-y-2">

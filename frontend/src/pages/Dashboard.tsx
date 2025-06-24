@@ -1,9 +1,9 @@
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Car, Route, Activity, UserCheck, Clock } from "lucide-react";
 import { apiService } from "@/services/apiService";
 import { User, Veiculo, Deslocamento } from "@/types";
+import { DashboardFilters, FilterOptions } from "@/components/DashboardFilters";
 
 const Dashboard = () => {
   const [stats, setStats] = useState({
@@ -15,42 +15,113 @@ const Dashboard = () => {
     kmTotal: 0
   });
   const [loading, setLoading] = useState(true);
+  const [pessoas, setPessoas] = useState<User[]>([]);
+  const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
+  const [deslocamentos, setDeslocamentos] = useState<Deslocamento[]>([]);
+  const [filters, setFilters] = useState<FilterOptions>({
+    dateRange: "all",
+    status: "all",
+    searchTerm: "",
+  });
 
   useEffect(() => {
-    loadStats();
+    loadData();
   }, []);
 
-  const loadStats = async () => {
+  const loadData = async () => {
     try {
       setLoading(true);
       
       // Carregar dados paralelos
-      const [pessoas, veiculos, deslocamentos] = await Promise.all([
+      const [pessoasData, veiculosData, deslocamentosData] = await Promise.all([
         apiService.getPessoas().catch(() => []),
         apiService.getVeiculos().catch(() => []),
         apiService.getDeslocamentos().catch(() => [])
       ]);
 
-      const pessoasAtivas = pessoas.filter((p: User) => p.ativo).length;
-      const deslocamentosAtivos = deslocamentos.filter((d: Deslocamento) => !d.dataHoraFinal).length;
-      const kmTotal = deslocamentos
-        .filter((d: Deslocamento) => d.deslocamentoKM)
-        .reduce((acc: number, d: Deslocamento) => acc + (d.deslocamentoKM || 0), 0);
+      setPessoas(pessoasData);
+      setVeiculos(veiculosData);
+      setDeslocamentos(deslocamentosData);
 
-      setStats({
-        totalPessoas: pessoas.length,
-        totalVeiculos: veiculos.length,
-        totalDeslocamentos: deslocamentos.length,
-        deslocamentosAtivos,
-        pessoasAtivas,
-        kmTotal
-      });
     } catch (error) {
-      console.error('Erro ao carregar estatísticas:', error);
+      console.error('Erro ao carregar dados:', error);
     } finally {
       setLoading(false);
     }
   };
+
+  // Filter data based on current filters
+  const filteredDeslocamentos = useMemo(() => {
+    let filtered = [...deslocamentos];
+
+    // Filter by date range
+    if (filters.dateRange !== "all") {
+      const now = new Date();
+      const startOfDay = new Date(now.setHours(0, 0, 0, 0));
+      const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+      let filterDate: Date;
+      switch (filters.dateRange) {
+        case "today":
+          filterDate = startOfDay;
+          break;
+        case "week":
+          filterDate = startOfWeek;
+          break;
+        case "month":
+          filterDate = startOfMonth;
+          break;
+        case "year":
+          filterDate = startOfYear;
+          break;
+        default:
+          filterDate = new Date(0);
+      }
+
+      filtered = filtered.filter(d => new Date(d.dataHoraInicial) >= filterDate);
+    }
+
+    // Filter by status
+    if (filters.status !== "all") {
+      filtered = filtered.filter(d => {
+        if (filters.status === "active") return !d.dataHoraFinal;
+        if (filters.status === "finished") return !!d.dataHoraFinal;
+        return true;
+      });
+    }
+
+    // Filter by search term
+    if (filters.searchTerm) {
+      const term = filters.searchTerm.toLowerCase();
+      filtered = filtered.filter(d =>
+        d.nomePessoa?.toLowerCase().includes(term) ||
+        d.placaVeiculo?.toLowerCase().includes(term) ||
+        d.modeloVeiculo?.toLowerCase().includes(term)
+      );
+    }
+
+    return filtered;
+  }, [deslocamentos, filters]);
+
+  // Calculate stats based on filtered data
+  const filteredStats = useMemo(() => {
+    const pessoasAtivas = pessoas.filter((p: User) => p.ativo).length;
+    const deslocamentosAtivos = filteredDeslocamentos.filter((d: Deslocamento) => !d.dataHoraFinal).length;
+    const kmTotal = filteredDeslocamentos
+      .filter((d: Deslocamento) => d.deslocamentoKM)
+      .reduce((acc: number, d: Deslocamento) => acc + (d.deslocamentoKM || 0), 0);
+
+    return {
+      totalPessoas: pessoas.length,
+      totalVeiculos: veiculos.length,
+      totalDeslocamentos: filteredDeslocamentos.length,
+      deslocamentosAtivos,
+      pessoasAtivas,
+      kmTotal
+    };
+  }, [pessoas, veiculos, filteredDeslocamentos]);
 
   const StatCard = ({ 
     title, 
@@ -90,10 +161,12 @@ const Dashboard = () => {
         <p className="text-gray-600 mt-2">Visão geral do sistema MobFleet</p>
       </div>
 
+      <DashboardFilters onFilterChange={setFilters} />
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <StatCard
           title="Total de Pessoas"
-          value={stats.totalPessoas}
+          value={filteredStats.totalPessoas}
           description="pessoas cadastradas"
           icon={Users}
           iconColor="text-blue-600"
@@ -101,23 +174,23 @@ const Dashboard = () => {
 
         <StatCard
           title="Total de Veículos"
-          value={stats.totalVeiculos}
+          value={filteredStats.totalVeiculos}
           description="veículos cadastrados"
           icon={Car}
           iconColor="text-green-600"
         />
 
         <StatCard
-          title="Total de Deslocamentos"
-          value={stats.totalDeslocamentos}
-          description="deslocamentos realizados"
+          title="Deslocamentos"
+          value={filteredStats.totalDeslocamentos}
+          description={filters.dateRange === "all" ? "total realizados" : "no período selecionado"}
           icon={Route}
           iconColor="text-purple-600"
         />
 
         <StatCard
           title="Deslocamentos Ativos"
-          value={stats.deslocamentosAtivos}
+          value={filteredStats.deslocamentosAtivos}
           description="em andamento agora"
           icon={Activity}
           iconColor="text-orange-600"
@@ -125,16 +198,16 @@ const Dashboard = () => {
 
         <StatCard
           title="Pessoas Ativas"
-          value={stats.pessoasAtivas}
+          value={filteredStats.pessoasAtivas}
           description="pessoas ativas no sistema"
           icon={UserCheck}
           iconColor="text-emerald-600"
         />
 
         <StatCard
-          title="Quilometragem Total"
-          value={`${stats.kmTotal.toLocaleString()} km`}
-          description="distância total percorrida"
+          title="Quilometragem"
+          value={`${filteredStats.kmTotal.toLocaleString()} km`}
+          description={filters.dateRange === "all" ? "distância total" : "no período selecionado"}
           icon={Clock}
           iconColor="text-indigo-600"
         />
@@ -150,8 +223,8 @@ const Dashboard = () => {
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium">Taxa de Utilização</span>
               <span className="text-sm text-gray-600">
-                {stats.totalVeiculos > 0 
-                  ? `${Math.round((stats.deslocamentosAtivos / stats.totalVeiculos) * 100)}%`
+                {filteredStats.totalVeiculos > 0 
+                  ? `${Math.round((filteredStats.deslocamentosAtivos / filteredStats.totalVeiculos) * 100)}%`
                   : '0%'
                 }
               </span>
@@ -159,8 +232,8 @@ const Dashboard = () => {
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium">Média KM por Deslocamento</span>
               <span className="text-sm text-gray-600">
-                {stats.totalDeslocamentos > 0 
-                  ? `${Math.round(stats.kmTotal / stats.totalDeslocamentos)} km`
+                {filteredStats.totalDeslocamentos > 0 
+                  ? `${Math.round(filteredStats.kmTotal / filteredStats.totalDeslocamentos)} km`
                   : '0 km'
                 }
               </span>
@@ -185,12 +258,18 @@ const Dashboard = () => {
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                <span className="text-sm">{stats.deslocamentosAtivos} deslocamentos ativos</span>
+                <span className="text-sm">{filteredStats.deslocamentosAtivos} deslocamentos ativos</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                <span className="text-sm">{stats.totalDeslocamentos} deslocamentos registrados</span>
+                <span className="text-sm">{filteredStats.totalDeslocamentos} deslocamentos {filters.dateRange === "all" ? "registrados" : "no período"}</span>
               </div>
+              {filters.searchTerm && (
+                <div className="flex items-center gap-3">
+                  <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                  <span className="text-sm">Filtro ativo: "{filters.searchTerm}"</span>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

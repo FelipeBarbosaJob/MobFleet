@@ -136,24 +136,34 @@ class DeslocamentoController {
         }
     }
 
-    // Buscar deslocamento com filtros
+    // Controller de Deslocamento
     async buscarComFiltros(req, res) {
         try {
             const { id, nomePessoa, nomeVeiculo } = req.query;
             const filtro = { id, nomePessoa, nomeVeiculo };
             
-            // Converter id para número se existir
             if (filtro.id) filtro.id = parseInt(filtro.id);
             
             const resultado = await DeslocamentoModel.buscarDeslocamentoFiltrado(filtro);
             
-            if (!resultado) {
-                return res.status(404).json({ message: 'Nenhum deslocamento encontrado' });
+            if (!resultado || resultado.length === 0) {
+                return res.status(200).json({ 
+                    success: true,  // Indica que a requisição foi bem-sucedida
+                    isEmpty: true,  // Flag específica para "sem dados"
+                    message: 'Nenhum deslocamento encontrado. Faça seu primeiro deslocamento!',
+                    data: []        // Array vazio para evitar undefined
+                });
             }
             
-            res.json(resultado);
+            res.status(200).json({ 
+                success: true,
+                data: resultado 
+            });
         } catch (error) {
-            res.status(500).json({ error: 'Erro ao buscar deslocamentos' });
+            res.status(500).json({ 
+                success: false,
+                error: 'Erro interno ao buscar deslocamentos' 
+            });
         }
     }
 }

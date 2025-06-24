@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,36 +33,77 @@ export const FinalizarDeslocamentoDialog = ({
   const [observacoes, setObservacoes] = useState("");
   const [loading, setLoading] = useState(false);
   const [showKmWarning, setShowKmWarning] = useState(false);
+  const [showDateWarning, setShowDateWarning] = useState(false);
+  const [kmError, setKmError] = useState("");
+  const [dateError, setDateError] = useState("");
   const { toast } = useToast();
+
+  // Reset form when dialog opens
+  useEffect(() => {
+    if (open) {
+      setKmFinal("");
+      setDataHoraFinal(new Date().toISOString().slice(0, 16));
+      setObservacoes("");
+      setShowKmWarning(false);
+      setShowDateWarning(false);
+      setKmError("");
+      setDateError("");
+    }
+  }, [open]);
 
   const handleKmChange = (value: string) => {
     setKmFinal(value);
+    setKmError("");
     
     if (value && Number(value) <= deslocamento.kmInicial) {
       setShowKmWarning(true);
+      setKmError(`KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`);
     } else {
       setShowKmWarning(false);
+      setKmError("");
+    }
+  };
+
+  const handleDateTimeChange = (value: string) => {
+    setDataHoraFinal(value);
+    setDateError("");
+    
+    if (value) {
+      const finalDateTime = new Date(value);
+      const initialDateTime = new Date(deslocamento.dataHoraInicial);
+      
+      if (finalDateTime <= initialDateTime) {
+        setShowDateWarning(true);
+        setDateError("A data/hora final deve ser posterior ao início");
+      } else {
+        setShowDateWarning(false);
+        setDateError("");
+      }
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validate KM
     if (!kmFinal || Number(kmFinal) <= deslocamento.kmInicial) {
-      toast({
-        title: "KM inválido",
-        description: "KM final deve ser maior que o KM inicial",
-        variant: "destructive"
-      });
+      setKmError(`KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`);
+      setShowKmWarning(true);
       return;
     }
 
+    // Validate date/time
     if (!dataHoraFinal) {
-      toast({
-        title: "Data obrigatória",
-        description: "Data e hora final são obrigatórias",
-        variant: "destructive"
-      });
+      setDateError("Data e hora final são obrigatórias");
+      return;
+    }
+
+    const finalDateTime = new Date(dataHoraFinal);
+    const initialDateTime = new Date(deslocamento.dataHoraInicial);
+    
+    if (finalDateTime <= initialDateTime) {
+      setDateError("A data/hora final deve ser posterior ao início");
+      setShowDateWarning(true);
       return;
     }
 
@@ -73,13 +114,28 @@ export const FinalizarDeslocamentoDialog = ({
         dataHoraFinal: new Date(dataHoraFinal).toISOString(),
         observacoes,
       });
-      onOpenChange(false);
+      
+      // Reset form and close dialog
       setKmFinal("");
       setDataHoraFinal(new Date().toISOString().slice(0, 16));
       setObservacoes("");
       setShowKmWarning(false);
+      setShowDateWarning(false);
+      setKmError("");
+      setDateError("");
+      onOpenChange(false);
+      
+      toast({
+        title: "Deslocamento finalizado",
+        description: "O deslocamento foi finalizado com sucesso.",
+      });
     } catch (error) {
       console.error("Erro ao finalizar:", error);
+      toast({
+        title: "Erro",
+        description: "Erro ao finalizar deslocamento. Tente novamente.",
+        variant: "destructive"
+      });
     } finally {
       setLoading(false);
     }
@@ -90,8 +146,12 @@ export const FinalizarDeslocamentoDialog = ({
     const now = new Date();
     const currentDate = dataHoraFinal.split('T')[0];
     const currentTime = now.toTimeString().slice(0, 5);
-    setDataHoraFinal(`${currentDate}T${currentTime}`);
+    const newDateTime = `${currentDate}T${currentTime}`;
+    setDataHoraFinal(newDateTime);
+    handleDateTimeChange(newDateTime);
   };
+
+  const isFormValid = !showKmWarning && !showDateWarning && kmFinal && dataHoraFinal && !kmError && !dateError;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -113,11 +173,11 @@ export const FinalizarDeslocamentoDialog = ({
               min={deslocamento.kmInicial + 1}
               step="0.1"
               required
-              className={showKmWarning ? "border-yellow-500" : ""}
+              className={showKmWarning || kmError ? "border-red-500" : ""}
             />
-            {showKmWarning && (
-              <p className="text-sm text-yellow-600 mt-1">
-                ⚠️ KM final deve ser maior que o KM inicial ({deslocamento.kmInicial})
+            {(showKmWarning || kmError) && (
+              <p className="text-sm text-red-600 mt-1">
+                ❌ {kmError || `KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`}
               </p>
             )}
           </div>
@@ -128,9 +188,10 @@ export const FinalizarDeslocamentoDialog = ({
                 id="dataHoraFinal"
                 type="datetime-local"
                 value={dataHoraFinal}
-                onChange={(e) => setDataHoraFinal(e.target.value)}
+                onChange={(e) => handleDateTimeChange(e.target.value)}
                 required
-                className="flex-1"
+                className={`flex-1 ${showDateWarning || dateError ? "border-red-500" : ""}`}
+                min={new Date(deslocamento.dataHoraInicial).toISOString().slice(0, 16)}
               />
               <Button
                 type="button"
@@ -142,6 +203,14 @@ export const FinalizarDeslocamentoDialog = ({
                 🕒
               </Button>
             </div>
+            {(showDateWarning || dateError) && (
+              <p className="text-sm text-red-600 mt-1">
+                ❌ {dateError || "A data/hora final deve ser posterior ao início"}
+              </p>
+            )}
+            <p className="text-xs text-gray-500 mt-1">
+              Início: {new Date(deslocamento.dataHoraInicial).toLocaleString()}
+            </p>
           </div>
           <div>
             <Label htmlFor="observacoes">Observações</Label>
@@ -160,7 +229,7 @@ export const FinalizarDeslocamentoDialog = ({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading || showKmWarning}>
+            <Button type="submit" disabled={loading || !isFormValid}>
               {loading ? "Finalizando..." : "Finalizar"}
             </Button>
           </div>
@@ -169,4 +238,3 @@ export const FinalizarDeslocamentoDialog = ({
     </Dialog>
   );
 };
-

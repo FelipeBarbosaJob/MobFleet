@@ -139,6 +139,7 @@ export function VeiculoDetails({ veiculo, onEdit, onDelete, onBack }: VeiculoDet
           <HistoricoDeslocamentos 
             deslocamentos={historicoDeslocamentos}
             titulo={`Histórico de Deslocamentos - ${veiculo.placa}`}
+            showPessoa={true}
           />
         )}
       </div>

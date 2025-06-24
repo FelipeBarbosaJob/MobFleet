@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { apiService } from "@/services/apiService";
+import { useToast } from "@/hooks/use-toast";
 
 interface IniciarDeslocamentoDialogProps {
   open: boolean;
@@ -34,50 +35,167 @@ const IniciarDeslocamentoDialog = ({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [selectedVehicleKm, setSelectedVehicleKm] = useState<number | null>(null);
+  const [warnings, setWarnings] = useState<Record<string, string>>({});
+  const { toast } = useToast();
+
+  const { data: pessoas = [] } = useQuery({
+    queryKey: ['pessoas'],
+    queryFn: apiService.getPessoas,
+  });
 
   const { data: veiculos = [] } = useQuery({
     queryKey: ['veiculos'],
     queryFn: apiService.getVeiculos,
   });
 
+  const { data: deslocamentos = [] } = useQuery({
+    queryKey: ['deslocamentos'],
+    queryFn: apiService.getDeslocamentos,
+  });
+
+  // Reset form when dialog opens
+  useEffect(() => {
+    if (open) {
+      setFormData({
+        idVeiculo: 0,
+        kmInicial: 0,
+        dataHoraInicial: new Date().toISOString().slice(0, 16),
+        observacoes: "",
+      });
+      setErrors({});
+      setWarnings({});
+      setSelectedVehicleKm(null);
+    }
+  }, [open]);
+
+  // Filter out people and vehicles already in active displacements
+  const deslocamentosAtivos = deslocamentos.filter(d => !d.dataHoraFinal);
+  const pessoasEmUso = deslocamentosAtivos.map(d => d.idPessoa);
+  const veiculosEmUso = deslocamentosAtivos.map(d => d.idVeiculo);
+
+  const pessoasDisponiveis = pessoas.filter(p => p.ativo && !pessoasEmUso.includes(p.id));
+  const veiculosDisponiveis = veiculos.filter(v => !veiculosEmUso.includes(v.id));
+
   const handleInputChange = (field: string, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     
+    // Clear errors and warnings for this field
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
+    if (warnings[field]) {
+      setWarnings(prev => ({ ...prev, [field]: '' }));
+    }
+
+    // When vehicle changes, get its current KM for validation
+    if (field === 'idVeiculo' && value !== 0) {
+      const veiculo = veiculos.find(v => v.id === value);
+      if (veiculo) {
+        // Get the latest KM from the most recent displacement for this vehicle
+        const veiculoDeslocamentos = deslocamentos
+          .filter(d => d.idVeiculo === value && d.kmFinal)
+          .sort((a, b) => new Date(b.dataHoraFinal || b.dataHoraInicial).getTime() - new Date(a.dataHoraFinal || a.dataHoraInicial).getTime());
+        
+        const ultimoKm = veiculoDeslocamentos.length > 0 ? veiculoDeslocamentos[0].kmFinal : 0;
+        setSelectedVehicleKm(ultimoKm || 0);
+      }
+    }
+
+    // Real-time KM validation
+    if (field === 'kmInicial' && selectedVehicleKm !== null) {
+      const km = Number(value);
+      if (km < selectedVehicleKm) {
+        setWarnings(prev => ({ 
+          ...prev, 
+          kmInicial: `⚠️ KM inicial deve ser maior ou igual ao KM atual do veículo (${selectedVehicleKm})` 
+        }));
+      }
+    }
+
+    // Real-time date validation
+    if (field === 'dataHoraInicial' && value) {
+      const selectedDate = new Date(value);
+      const now = new Date();
+      
+      if (selectedDate > now) {
+        setWarnings(prev => ({ 
+          ...prev, 
+          dataHoraInicial: "⚠️ Data/hora inicial está no futuro" 
+        }));
+      }
+    }
+  };
+
+  // Função para atualizar apenas a hora para a atual, mantendo a data
+  const updateToCurrentTime = () => {
+    const now = new Date();
+    const currentDate = formData.dataHoraInicial.split('T')[0];
+    const currentTime = now.toTimeString().slice(0, 5);
+    const newDateTime = `${currentDate}T${currentTime}`;
+    handleInputChange('dataHoraInicial', newDateTime);
   };
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
     if (formData.idVeiculo === 0) {
-      newErrors.idVeiculo = "Veículo é obrigatório";
+      newErrors.idVeiculo = "❌ Veículo é obrigatório";
     }
 
     if (formData.kmInicial < 0) {
-      newErrors.kmInicial = "KM inicial deve ser um número positivo";
+      newErrors.kmInicial = "❌ KM inicial deve ser um número positivo";
+    }
+
+    // Validate KM against vehicle's current KM
+    if (selectedVehicleKm !== null && formData.kmInicial < selectedVehicleKm) {
+      newErrors.kmInicial = `❌ KM inicial deve ser maior ou igual ao KM atual do veículo (${selectedVehicleKm})`;
     }
 
     if (!formData.dataHoraInicial) {
-      newErrors.dataHoraInicial = "Data e hora inicial são obrigatórias";
+      newErrors.dataHoraInicial = "❌ Data e hora inicial são obrigatórias";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (validateForm()) {
-      const dataToSend = {
-        ...formData,
-        dataHoraInicial: new Date(formData.dataHoraInicial).toISOString(),
-      };
-      onIniciar(dataToSend);
+      try {
+        const dataToSend = {
+          ...formData,
+          dataHoraInicial: new Date(formData.dataHoraInicial).toISOString(),
+        };
+        await onIniciar(dataToSend);
+        onOpenChange(false);
+      } catch (error) {
+        console.error("Erro ao iniciar deslocamento:", error);
+        
+        // Handle specific error messages
+        if (error instanceof Error) {
+          if (error.message.includes("já possui um deslocamento em andamento")) {
+            if (error.message.includes("veículo")) {
+              setErrors(prev => ({ 
+                ...prev, 
+                idVeiculo: "❌ Este veículo já está em uso em outro deslocamento" 
+              }));
+            }
+          } else {
+            toast({
+              title: "Erro",
+              description: error.message,
+              variant: "destructive"
+            });
+          }
+        }
+      }
     }
   };
+
+  const isFormValid = Object.keys(errors).length === 0 && formData.idVeiculo !== 0 && formData.kmInicial >= 0 && formData.dataHoraInicial;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -100,14 +218,21 @@ const IniciarDeslocamentoDialog = ({
                 <SelectValue placeholder="Selecione o veículo" />
               </SelectTrigger>
               <SelectContent>
-                {veiculos.map(veiculo => (
-                  <SelectItem key={veiculo.id} value={veiculo.id.toString()}>
-                    {veiculo.placa} - {veiculo.modelo} ({veiculo.marca})
-                  </SelectItem>
-                ))}
+                {veiculosDisponiveis.length === 0 ? (
+                  <SelectItem value="0" disabled>Nenhum veículo disponível</SelectItem>
+                ) : (
+                  veiculosDisponiveis.map(veiculo => (
+                    <SelectItem key={veiculo.id} value={veiculo.id.toString()}>
+                      {veiculo.placa} - {veiculo.modelo} ({veiculo.marca})
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
             {errors.idVeiculo && <p className="text-sm text-red-500">{errors.idVeiculo}</p>}
+            {veiculosDisponiveis.length === 0 && (
+              <p className="text-sm text-yellow-600">⚠️ Todos os veículos estão em deslocamento ativo</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -119,21 +244,39 @@ const IniciarDeslocamentoDialog = ({
               onChange={(e) => handleInputChange('kmInicial', parseFloat(e.target.value) || 0)}
               min="0"
               step="0.1"
-              className={errors.kmInicial ? "border-red-500" : ""}
+              className={errors.kmInicial || warnings.kmInicial ? "border-red-500" : ""}
             />
+            {selectedVehicleKm !== null && (
+              <p className="text-xs text-gray-500">
+                KM atual do veículo: {selectedVehicleKm}
+              </p>
+            )}
             {errors.kmInicial && <p className="text-sm text-red-500">{errors.kmInicial}</p>}
+            {warnings.kmInicial && <p className="text-sm text-yellow-600">{warnings.kmInicial}</p>}
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="dataHoraInicial">Data e Hora Inicial *</Label>
-            <Input
-              id="dataHoraInicial"
-              type="datetime-local"
-              value={formData.dataHoraInicial}
-              onChange={(e) => handleInputChange('dataHoraInicial', e.target.value)}
-              className={errors.dataHoraInicial ? "border-red-500" : ""}
-            />
+            <div className="flex space-x-2">
+              <Input
+                id="dataHoraInicial"
+                type="datetime-local"
+                value={formData.dataHoraInicial}
+                onChange={(e) => handleInputChange('dataHoraInicial', e.target.value)}
+                className={`flex-1 ${errors.dataHoraInicial || warnings.dataHoraInicial ? "border-red-500" : ""}`}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={updateToCurrentTime}
+                className="px-3"
+                title="Atualizar para hora atual"
+              >
+                🕒
+              </Button>
+            </div>
             {errors.dataHoraInicial && <p className="text-sm text-red-500">{errors.dataHoraInicial}</p>}
+            {warnings.dataHoraInicial && <p className="text-sm text-yellow-600">{warnings.dataHoraInicial}</p>}
           </div>
 
           <div className="space-y-2">
@@ -151,7 +294,7 @@ const IniciarDeslocamentoDialog = ({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
+            <Button type="submit" disabled={!isFormValid} className="bg-blue-600 hover:bg-blue-700">
               Iniciar Deslocamento
             </Button>
           </DialogFooter>

@@ -44,6 +44,25 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
     queryFn: apiService.getVeiculos,
   });
 
+  const { data: deslocamentos = [] } = useQuery({
+    queryKey: ['deslocamentos'],
+    queryFn: apiService.getDeslocamentos,
+  });
+
+  // Filter out people and vehicles already in active displacements (except current one being edited)
+  const deslocamentosAtivos = deslocamentos.filter(d => 
+    !d.dataHoraFinal && (!deslocamento || d.id !== deslocamento.id)
+  );
+  const pessoasEmUso = deslocamentosAtivos.map(d => d.idPessoa);
+  const veiculosEmUso = deslocamentosAtivos.map(d => d.idVeiculo);
+
+  const pessoasDisponiveis = pessoas.filter(p => 
+    p.ativo && (!pessoasEmUso.includes(p.id) || p.id === formData.idPessoa)
+  );
+  const veiculosDisponiveis = veiculos.filter(v => 
+    !veiculosEmUso.includes(v.id) || v.id === formData.idVeiculo
+  );
+
   const handleInputChange = (field: string, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     
@@ -78,6 +97,14 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
       }
       if (!formData.dataHoraFinal) {
         newErrors.dataHoraFinal = "Data e hora final são obrigatórias quando KM final é informado";
+      } else {
+        // Validate final date/time is after initial
+        const finalDateTime = new Date(formData.dataHoraFinal);
+        const initialDateTime = new Date(formData.dataHoraInicial);
+        
+        if (finalDateTime <= initialDateTime) {
+          newErrors.dataHoraFinal = "A data/hora final deve ser posterior ao início";
+        }
       }
     }
 
@@ -141,14 +168,18 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                     <SelectValue placeholder="Selecione a pessoa" />
                   </SelectTrigger>
                   <SelectContent>
-                    {pessoas.map(pessoa => (
-                      <SelectItem key={pessoa.id} value={pessoa.id.toString()}>
-                        {pessoa.nome} - {pessoa.cpf}
-                      </SelectItem>
-                    ))}
+                    {pessoasDisponiveis.length === 0 ? (
+                      <SelectItem value="0" disabled>Nenhuma pessoa disponível</SelectItem>
+                    ) : (
+                      pessoasDisponiveis.map(pessoa => (
+                        <SelectItem key={pessoa.id} value={pessoa.id.toString()}>
+                          {pessoa.nome} - {pessoa.cpf}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
-                {errors.idPessoa && <p className="text-sm text-red-500">{errors.idPessoa}</p>}
+                {errors.idPessoa && <p className="text-sm text-red-500">❌ {errors.idPessoa}</p>}
               </div>
 
               <div className="space-y-2">
@@ -161,14 +192,18 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                     <SelectValue placeholder="Selecione o veículo" />
                   </SelectTrigger>
                   <SelectContent>
-                    {veiculos.map(veiculo => (
-                      <SelectItem key={veiculo.id} value={veiculo.id.toString()}>
-                        {veiculo.placa} - {veiculo.modelo} ({veiculo.marca})
-                      </SelectItem>
-                    ))}
+                    {veiculosDisponiveis.length === 0 ? (
+                      <SelectItem value="0" disabled>Nenhum veículo disponível</SelectItem>
+                    ) : (
+                      veiculosDisponiveis.map(veiculo => (
+                        <SelectItem key={veiculo.id} value={veiculo.id.toString()}>
+                          {veiculo.placa} - {veiculo.modelo} ({veiculo.marca})
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
-                {errors.idVeiculo && <p className="text-sm text-red-500">{errors.idVeiculo}</p>}
+                {errors.idVeiculo && <p className="text-sm text-red-500">❌ {errors.idVeiculo}</p>}
               </div>
 
               <div className="space-y-2">
@@ -183,7 +218,7 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                   placeholder="Digite o KM inicial"
                   className={errors.kmInicial ? "border-red-500" : ""}
                 />
-                {errors.kmInicial && <p className="text-sm text-red-500">{errors.kmInicial}</p>}
+                {errors.kmInicial && <p className="text-sm text-red-500">❌ {errors.kmInicial}</p>}
               </div>
 
               <div className="space-y-2">
@@ -195,7 +230,7 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                   onChange={(e) => handleInputChange('dataHoraInicial', e.target.value)}
                   className={errors.dataHoraInicial ? "border-red-500" : ""}
                 />
-                {errors.dataHoraInicial && <p className="text-sm text-red-500">{errors.dataHoraInicial}</p>}
+                {errors.dataHoraInicial && <p className="text-sm text-red-500">❌ {errors.dataHoraInicial}</p>}
               </div>
 
               {deslocamento && (
@@ -212,7 +247,7 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                       placeholder="Digite o KM final"
                       className={errors.kmFinal ? "border-red-500" : ""}
                     />
-                    {errors.kmFinal && <p className="text-sm text-red-500">{errors.kmFinal}</p>}
+                    {errors.kmFinal && <p className="text-sm text-red-500">❌ {errors.kmFinal}</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -223,8 +258,14 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
                       value={formData.dataHoraFinal}
                       onChange={(e) => handleInputChange('dataHoraFinal', e.target.value)}
                       className={errors.dataHoraFinal ? "border-red-500" : ""}
+                      min={formData.dataHoraInicial}
                     />
-                    {errors.dataHoraFinal && <p className="text-sm text-red-500">{errors.dataHoraFinal}</p>}
+                    {errors.dataHoraFinal && <p className="text-sm text-red-500">❌ {errors.dataHoraFinal}</p>}
+                    {formData.dataHoraInicial && (
+                      <p className="text-xs text-gray-500">
+                        Início: {new Date(formData.dataHoraInicial).toLocaleString()}
+                      </p>
+                    )}
                   </div>
                 </>
               )}
