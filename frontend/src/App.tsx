@@ -14,7 +14,14 @@ import Deslocamentos from "./pages/Deslocamentos";
 import Relatorios from "./pages/Relatorios";
 import NotFound from "./pages/NotFound";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 // Componente para proteger rotas que necessitam de privilégios administrativos
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
@@ -45,23 +52,29 @@ const UserRoute = ({ children }: { children: React.ReactNode }) => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
+    <TooltipProvider delayDuration={300}>
       <Toaster />
-      <Sonner />
-      <BrowserRouter>
+      <Sonner position="top-right" richColors />
+      <BrowserRouter basename="/mobfleet">
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/usuario" element={
-            <UserRoute>
-              <Usuario />
-            </UserRoute>
-          } />
-          <Route path="/home" element={
-            <AdminRoute>
-              <Home />
-            </AdminRoute>
-          }>
+          <Route
+            path="/usuario"
+            element={
+              <UserRoute>
+                <Usuario />
+              </UserRoute>
+            }
+          />
+          <Route
+            path="/home"
+            element={
+              <AdminRoute>
+                <Home />
+              </AdminRoute>
+            }
+          >
             <Route index element={<Dashboard />} />
             <Route path="pessoas" element={<Pessoas />} />
             <Route path="veiculos" element={<Veiculos />} />

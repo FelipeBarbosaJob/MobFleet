@@ -2,7 +2,10 @@
 import { authService } from './authService';
 import { User, CreateUserRequest, Veiculo, CreateVeiculoRequest, Deslocamento, CreateDeslocamentoRequest, FinalizarDeslocamentoRequest } from '@/types';
 
-const API_BASE_URL = 'http://localhost:3000';
+// Configuração da URL base (mantendo a estrutura original)
+const API_BASE_URL = import.meta.env.PROD
+  ? 'https://mobfleet.onrender.com'
+  : 'http://localhost:3000';
 
 export const apiService = {
   getBaseUrl: (): string => {

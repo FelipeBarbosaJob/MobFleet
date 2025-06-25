@@ -5,14 +5,16 @@ import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  base: "/mobfleet/", // <<--- Caminho de onde será servido no servidor
+
   server: {
-    host: "::",
-    port: 8080,
+    host: true,
+    port: 5173, // Use a porta padrão do Vite
+    strictPort: true,
   },
   plugins: [
     react(),
-    mode === 'development' &&
-    componentTagger(),
+    mode === 'development' && componentTagger(),
   ].filter(Boolean),
   resolve: {
     alias: {
