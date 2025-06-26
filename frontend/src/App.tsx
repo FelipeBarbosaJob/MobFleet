@@ -2,8 +2,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { authService } from "@/services/authService";
+import { ThemeProvider } from "./contexts/ThemeContext";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import Usuario from "./pages/Usuario";
@@ -51,30 +52,25 @@ const UserRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider delayDuration={300}>
-      <Toaster />
-      <Sonner position="top-right" richColors />
-      <BrowserRouter basename="/mobfleet">
+  <ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        {/* ❌ Removido o BrowserRouter daqui */}
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<Login />} />
-          <Route
-            path="/usuario"
-            element={
-              <UserRoute>
-                <Usuario />
-              </UserRoute>
-            }
-          />
-          <Route
-            path="/home"
-            element={
-              <AdminRoute>
-                <Home />
-              </AdminRoute>
-            }
-          >
+          <Route path="/usuario" element={
+            <UserRoute>
+              <Usuario />
+            </UserRoute>
+          } />
+          <Route path="/home" element={
+            <AdminRoute>
+              <Home />
+            </AdminRoute>
+          }>
             <Route index element={<Dashboard />} />
             <Route path="pessoas" element={<Pessoas />} />
             <Route path="veiculos" element={<Veiculos />} />
@@ -83,9 +79,9 @@ const App = () => (
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+      </TooltipProvider>
+    </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

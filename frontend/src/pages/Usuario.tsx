@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +10,7 @@ import { apiService } from "@/services/apiService";
 import { Deslocamento } from "@/types";
 import IniciarDeslocamentoDialog from "@/components/IniciarDeslocamentoDialog";
 import { FinalizarDeslocamentoDialog } from "@/components/FinalizarDeslocamentoDialog";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const Usuario = () => {
   const [user, setUser] = useState<any>(null);
@@ -74,11 +74,37 @@ const Usuario = () => {
       setShowIniciarDialog(false);
       loadUserDeslocamentos();
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Erro ao iniciar deslocamento",
-        variant: "destructive"
-      });
+      console.error("Erro ao iniciar deslocamento:", error);
+      
+      // Handle specific error messages
+      if (error instanceof Error) {
+        let errorMessage = "Erro ao iniciar deslocamento";
+        
+        if (error.message.includes("já possui um deslocamento em andamento")) {
+          if (error.message.includes("pessoa")) {
+            errorMessage = "Você já possui um deslocamento em andamento";
+          } else if (error.message.includes("veículo")) {
+            errorMessage = "Este veículo já está sendo utilizado em outro deslocamento";
+          }
+        } else {
+          errorMessage = error.message;
+        }
+
+        toast({
+          title: "Erro",
+          description: errorMessage,
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Erro",
+          description: "Erro ao iniciar deslocamento",
+          variant: "destructive"
+        });
+      }
+      
+      // Re-throw error so the dialog can handle field-specific errors
+      throw error;
     }
   };
 
@@ -92,11 +118,21 @@ const Usuario = () => {
       setFinalizarDeslocamento(null);
       loadUserDeslocamentos();
     } catch (error) {
+      console.error("Erro ao finalizar deslocamento:", error);
+      
+      let errorMessage = "Erro ao finalizar deslocamento";
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+
       toast({
         title: "Erro",
-        description: "Erro ao finalizar deslocamento",
+        description: errorMessage,
         variant: "destructive"
       });
+      
+      // Re-throw error so the dialog can handle field-specific errors
+      throw error;
     }
   };
 
@@ -114,25 +150,28 @@ const Usuario = () => {
   const deslocamentoAtivo = deslocamentos.find(d => !d.dataHoraFinal);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white shadow-sm border-b">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center space-x-4">
               <User className="h-8 w-8 text-blue-600" />
               <div>
-                <h1 className="text-xl font-semibold text-gray-900">
+                <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
                   Bem-vindo(a), {user?.nome}
                 </h1>
-                <p className="text-gray-600">
+                <p className="text-gray-600 dark:text-gray-400">
                   {user?.tipoPessoa ? `${user.tipoPessoa.charAt(0).toUpperCase() + user.tipoPessoa.slice(1)}` : 'Usuário'}
                 </p>
               </div>
             </div>
-            <Button variant="outline" onClick={handleLogout}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Sair
-            </Button>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Button variant="outline" onClick={handleLogout}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Sair
+              </Button>
+            </div>
           </div>
         </div>
       </div>
