@@ -1,8 +1,9 @@
+
 import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Car, Route, Activity, UserCheck, Clock } from "lucide-react";
+import { Users, Car, Route, Activity, UserCheck, Clock, Fuel, DollarSign } from "lucide-react";
 import { apiService } from "@/services/apiService";
-import { User, Veiculo, Deslocamento } from "@/types";
+import { User, Veiculo, Deslocamento, Abastecimento } from "@/types";
 import { DashboardFilters, FilterOptions } from "@/components/DashboardFilters";
 
 const Dashboard = () => {
@@ -12,12 +13,16 @@ const Dashboard = () => {
     totalDeslocamentos: 0,
     deslocamentosAtivos: 0,
     pessoasAtivas: 0,
-    kmTotal: 0
+    kmTotal: 0,
+    totalAbastecimentos: 0,
+    gastoTotal: 0,
+    consumoTotal: 0
   });
   const [loading, setLoading] = useState(true);
   const [pessoas, setPessoas] = useState<User[]>([]);
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
   const [deslocamentos, setDeslocamentos] = useState<Deslocamento[]>([]);
+  const [abastecimentos, setAbastecimentos] = useState<Abastecimento[]>([]);
   const [filters, setFilters] = useState<FilterOptions>({
     dateRange: "all",
     status: "all",
@@ -33,15 +38,17 @@ const Dashboard = () => {
       setLoading(true);
       
       // Carregar dados paralelos
-      const [pessoasData, veiculosData, deslocamentosData] = await Promise.all([
+      const [pessoasData, veiculosData, deslocamentosData, abastecimentosData] = await Promise.all([
         apiService.getPessoas().catch(() => []),
         apiService.getVeiculos().catch(() => []),
-        apiService.getDeslocamentos().catch(() => [])
+        apiService.getDeslocamentos().catch(() => []),
+        apiService.getAbastecimentos().catch(() => [])
       ]);
 
       setPessoas(pessoasData);
       setVeiculos(veiculosData);
       setDeslocamentos(deslocamentosData);
+      setAbastecimentos(abastecimentosData);
 
     } catch (error) {
       console.error('Erro ao carregar dados:', error);
@@ -105,6 +112,41 @@ const Dashboard = () => {
     return filtered;
   }, [deslocamentos, filters]);
 
+  // Filter abastecimentos based on date range
+  const filteredAbastecimentos = useMemo(() => {
+    let filtered = [...abastecimentos];
+
+    if (filters.dateRange !== "all") {
+      const now = new Date();
+      const startOfDay = new Date(now.setHours(0, 0, 0, 0));
+      const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+      let filterDate: Date;
+      switch (filters.dateRange) {
+        case "today":
+          filterDate = startOfDay;
+          break;
+        case "week":
+          filterDate = startOfWeek;
+          break;
+        case "month":
+          filterDate = startOfMonth;
+          break;
+        case "year":
+          filterDate = startOfYear;
+          break;
+        default:
+          filterDate = new Date(0);
+      }
+
+      filtered = filtered.filter(a => new Date(a.dataAbastecimento) >= filterDate);
+    }
+
+    return filtered;
+  }, [abastecimentos, filters]);
+
   // Calculate stats based on filtered data
   const filteredStats = useMemo(() => {
     const pessoasAtivas = pessoas.filter((p: User) => p.ativo).length;
@@ -113,15 +155,24 @@ const Dashboard = () => {
       .filter((d: Deslocamento) => d.deslocamentoKM)
       .reduce((acc: number, d: Deslocamento) => acc + (d.deslocamentoKM || 0), 0);
 
+    const gastoTotal = filteredAbastecimentos
+      .reduce((acc: number, a: Abastecimento) => acc + (a.valorAbastecido || 0), 0);
+    
+    const consumoTotal = filteredAbastecimentos
+      .reduce((acc: number, a: Abastecimento) => acc + (a.quantidade || 0), 0);
+
     return {
       totalPessoas: pessoas.length,
       totalVeiculos: veiculos.length,
       totalDeslocamentos: filteredDeslocamentos.length,
       deslocamentosAtivos,
       pessoasAtivas,
-      kmTotal
+      kmTotal,
+      totalAbastecimentos: filteredAbastecimentos.length,
+      gastoTotal,
+      consumoTotal
     };
-  }, [pessoas, veiculos, filteredDeslocamentos]);
+  }, [pessoas, veiculos, filteredDeslocamentos, filteredAbastecimentos]);
 
   const StatCard = ({ 
     title, 
@@ -163,7 +214,7 @@ const Dashboard = () => {
 
       <DashboardFilters onFilterChange={setFilters} />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Total de Pessoas"
           value={filteredStats.totalPessoas}
@@ -211,6 +262,22 @@ const Dashboard = () => {
           icon={Clock}
           iconColor="text-indigo-600"
         />
+
+        <StatCard
+          title="Abastecimentos"
+          value={filteredStats.totalAbastecimentos}
+          description={filters.dateRange === "all" ? "total realizados" : "no período selecionado"}
+          icon={Fuel}
+          iconColor="text-red-600"
+        />
+
+        <StatCard
+          title="Gasto com Combustível"
+          value={`R$ ${filteredStats.gastoTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+          description={filters.dateRange === "all" ? "gasto total" : "no período selecionado"}
+          icon={DollarSign}
+          iconColor="text-yellow-600"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -239,6 +306,15 @@ const Dashboard = () => {
               </span>
             </div>
             <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Consumo Médio</span>
+              <span className="text-sm text-gray-600">
+                {filteredStats.totalAbastecimentos > 0 
+                  ? `${Math.round(filteredStats.consumoTotal / filteredStats.totalAbastecimentos)} L/kW`
+                  : '0 L/kW'
+                }
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
               <span className="text-sm font-medium">Status do Sistema</span>
               <span className="text-sm text-green-600 font-medium">Operacional</span>
             </div>
@@ -263,6 +339,10 @@ const Dashboard = () => {
               <div className="flex items-center gap-3">
                 <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
                 <span className="text-sm">{filteredStats.totalDeslocamentos} deslocamentos {filters.dateRange === "all" ? "registrados" : "no período"}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                <span className="text-sm">{filteredStats.totalAbastecimentos} abastecimentos {filters.dateRange === "all" ? "realizados" : "no período"}</span>
               </div>
               {filters.searchTerm && (
                 <div className="flex items-center gap-3">

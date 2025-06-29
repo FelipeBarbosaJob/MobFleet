@@ -1,5 +1,4 @@
-
-import { Users, Car, Route, LogOut, Home, BarChart3} from "lucide-react";
+import { Home ,Users, Car, Route, LogOut, BarChart3, Fuel } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +19,7 @@ const menuItems = [
   { title: "Pessoas", url: "/home/pessoas", icon: Users },
   { title: "Veículos", url: "/home/veiculos", icon: Car },
   { title: "Deslocamentos", url: "/home/deslocamentos", icon: Route },
+  { title: "Abastecimentos", url: "/home/abastecimentos", icon: Fuel },
   { title: "Relatórios", url: "/home/relatorios", icon: BarChart3 },
 ];
 
@@ -88,3 +88,4 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
+export default AppSidebar;

@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -117,7 +118,7 @@ const Deslocamentos = () => {
   };
 
   const handleDeleteDeslocamento = async (deslocamento: Deslocamento) => {
-    if (window.confirm(`Tem certeza que deseja excluir o deslocamento #${deslocamento.id}?`)) {
+    if (window.confirm(`Tem certeza que deseja excluir o deslocamento ID ${deslocamento.id}?`)) {
       try {
         await apiService.deleteDeslocamento(deslocamento.id);
         toast({
@@ -138,6 +139,13 @@ const Deslocamentos = () => {
     }
   };
 
+  const formatTime = (date: Date) => {
+    return new Intl.DateTimeFormat('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(date));
+  };
+
   const renderDeslocamentoCard = (deslocamento: Deslocamento) => (
     <Card 
       key={deslocamento.id} 
@@ -147,7 +155,7 @@ const Deslocamentos = () => {
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start">
           <CardTitle className="text-lg font-semibold text-gray-900">
-            Deslocamento #{deslocamento.id}
+            ID {deslocamento.id}
           </CardTitle>
           <Badge variant={deslocamento.dataHoraFinal ? "default" : "secondary"}>
             {deslocamento.dataHoraFinal ? "Finalizado" : "Em andamento"}
@@ -177,6 +185,11 @@ const Deslocamentos = () => {
         <p className="text-sm text-gray-600">
           <span className="font-medium">Início:</span> {new Date(deslocamento.dataHoraInicial).toLocaleString()}
         </p>
+        {deslocamento.dataHoraFinal && (
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Término:</span> {new Date(deslocamento.dataHoraFinal).toLocaleString()}
+          </p>
+        )}
         
         <div className="flex gap-2 pt-2">
           {!deslocamento.dataHoraFinal && (
@@ -227,9 +240,9 @@ const Deslocamentos = () => {
       className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer flex justify-between items-center"
       onClick={() => setSelectedDeslocamento(deslocamento)}
     >
-      <div className="flex-1 grid grid-cols-4 gap-4">
+      <div className="flex-1 grid grid-cols-5 gap-4">
         <div>
-          <p className="font-semibold">Deslocamento #{deslocamento.id}</p>
+          <p className="font-semibold">ID {deslocamento.id}</p>
           <Badge variant={deslocamento.dataHoraFinal ? "default" : "secondary"} className="mt-1">
             {deslocamento.dataHoraFinal ? "Finalizado" : "Em andamento"}
           </Badge>
@@ -257,6 +270,15 @@ const Deslocamentos = () => {
           <p className="text-sm text-gray-600">
             <span className="font-medium">Início:</span> {new Date(deslocamento.dataHoraInicial).toLocaleString()}
           </p>
+        </div>
+        <div>
+          {deslocamento.dataHoraFinal ? (
+            <p className="text-sm text-gray-600">
+              <span className="font-medium">Término:</span> {formatTime(deslocamento.dataHoraFinal)}
+            </p>
+          ) : (
+            <p className="text-sm text-gray-500 italic">Em andamento</p>
+          )}
         </div>
       </div>
       <div className="flex gap-2 ml-4">

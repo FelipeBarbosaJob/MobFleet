@@ -1,9 +1,11 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Edit, Trash2 } from "lucide-react";
-import { Veiculo, Deslocamento } from "@/types";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowLeft, Edit, Trash2, Fuel } from "lucide-react";
+import { Veiculo, Deslocamento, Abastecimento } from "@/types";
 import { HistoricoDeslocamentos } from "./HistoricoDeslocamentos";
 import { apiService } from "@/services/apiService";
 
@@ -16,22 +18,40 @@ interface VeiculoDetailsProps {
 
 export function VeiculoDetails({ veiculo, onEdit, onDelete, onBack }: VeiculoDetailsProps) {
   const [historicoDeslocamentos, setHistoricoDeslocamentos] = useState<Deslocamento[]>([]);
+  const [historicoAbastecimentos, setHistoricoAbastecimentos] = useState<Abastecimento[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadHistorico();
+    loadHistoricos();
   }, [veiculo.id]);
 
-  const loadHistorico = async () => {
+  const loadHistoricos = async () => {
     try {
       setLoading(true);
-      const historico = await apiService.getHistoricoDeslocamentosVeiculo(veiculo.id);
-      setHistoricoDeslocamentos(historico);
+      const [deslocamentos, abastecimentos] = await Promise.all([
+        apiService.getHistoricoDeslocamentosVeiculo(veiculo.id).catch(() => []),
+        apiService.getAbastecimentos().then(data => 
+          data.filter(a => a.idVeiculo === veiculo.id)
+        ).catch(() => [])
+      ]);
+      setHistoricoDeslocamentos(deslocamentos);
+      setHistoricoAbastecimentos(abastecimentos);
     } catch (error) {
-      console.error('Erro ao carregar histórico:', error);
+      console.error('Erro ao carregar históricos:', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    }).format(value);
+  };
+
+  const formatDate = (date: Date) => {
+    return new Intl.DateTimeFormat('pt-BR').format(new Date(date));
   };
 
   return (
@@ -132,15 +152,82 @@ export function VeiculoDetails({ veiculo, onEdit, onDelete, onBack }: VeiculoDet
           <Card>
             <CardContent className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              <span className="ml-2">Carregando histórico...</span>
+              <span className="ml-2">Carregando históricos...</span>
             </CardContent>
           </Card>
         ) : (
-          <HistoricoDeslocamentos 
-            deslocamentos={historicoDeslocamentos}
-            titulo={`Histórico de Deslocamentos - ${veiculo.placa}`}
-            showPessoa={true}
-          />
+          <Tabs defaultValue="deslocamentos" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="deslocamentos">Histórico de Deslocamentos</TabsTrigger>
+              <TabsTrigger value="abastecimentos">Histórico de Abastecimentos</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="deslocamentos">
+              <HistoricoDeslocamentos 
+                deslocamentos={historicoDeslocamentos}
+                titulo={`Histórico de Deslocamentos - ${veiculo.placa}`}
+                showPessoa={true}
+              />
+            </TabsContent>
+
+            <TabsContent value="abastecimentos">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Fuel className="h-5 w-5" />
+                    Histórico de Abastecimentos - {veiculo.placa}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {historicoAbastecimentos.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <Fuel className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>Nenhum abastecimento registrado para este veículo.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {historicoAbastecimentos
+                        .sort((a, b) => new Date(b.dataAbastecimento).getTime() - new Date(a.dataAbastecimento).getTime())
+                        .map((abastecimento) => (
+                        <div key={abastecimento.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                          <div className="flex justify-between items-start mb-3">
+                            <h3 className="font-semibold text-lg">ID {abastecimento.id}</h3>
+                            <Badge variant="outline" className="capitalize">
+                              {abastecimento.tipoCombustivel}
+                            </Badge>
+                          </div>
+                          
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                            <div>
+                              <p><span className="font-medium">Data:</span> {formatDate(abastecimento.dataAbastecimento)}</p>
+                              <p><span className="font-medium">Tipo:</span> <span className="capitalize">{abastecimento.tipoCombustivel}</span></p>
+                            </div>
+                            
+                            <div>
+                              <p><span className="font-medium">Quantidade:</span> {abastecimento.quantidade} {abastecimento.unidade}</p>
+                              <p><span className="font-medium">Valor:</span> {formatCurrency(abastecimento.valorAbastecido)}</p>
+                            </div>
+                            
+                            <div>
+                              <p><span className="font-medium">KM:</span> {abastecimento.ultimoKm.toLocaleString()}</p>
+                              <p><span className="font-medium">Preço/Unidade:</span> {formatCurrency(abastecimento.valorAbastecido / abastecimento.quantidade)}</p>
+                            </div>
+                          </div>
+
+                          {abastecimento.observacoes && (
+                            <div className="mt-3 pt-3 border-t">
+                              <span className="font-medium text-sm">Observações:</span>
+                              <p className="text-gray-600 text-sm mt-1">{abastecimento.observacoes}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </div>
