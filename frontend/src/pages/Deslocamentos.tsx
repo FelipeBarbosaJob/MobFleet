@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Search, Plus, Edit, Trash2, Route, CheckCircle } from "lucide-react";
 import { DeslocamentoForm } from "@/components/DeslocamentoForm";
@@ -242,7 +243,7 @@ const Deslocamentos = () => {
     >
       <div className="flex-1 grid grid-cols-5 gap-4">
         <div>
-          <p className="font-semibold">ID {deslocamento.id}</p>
+          <p className="font-semibold">{deslocamento.id}</p>
           <Badge variant={deslocamento.dataHoraFinal ? "default" : "secondary"} className="mt-1">
             {deslocamento.dataHoraFinal ? "Finalizado" : "Em andamento"}
           </Badge>
@@ -257,12 +258,11 @@ const Deslocamentos = () => {
         </div>
         <div>
           <p className="text-sm text-gray-600">
-            <span className="font-medium">KM:</span> {deslocamento.kmInicial}
-            {deslocamento.kmFinal && ` → ${deslocamento.kmFinal}`}
+            <span className="font-medium">KM Inicial:</span> {deslocamento.kmInicial}
           </p>
-          {deslocamento.deslocamentoKM && (
+          {deslocamento.kmFinal && (
             <p className="text-sm text-gray-600">
-              <span className="font-medium">Distância:</span> {deslocamento.deslocamentoKM} km
+              <span className="font-medium">KM Final:</span> {deslocamento.kmFinal}
             </p>
           )}
         </div>
@@ -270,14 +270,17 @@ const Deslocamentos = () => {
           <p className="text-sm text-gray-600">
             <span className="font-medium">Início:</span> {new Date(deslocamento.dataHoraInicial).toLocaleString()}
           </p>
-        </div>
-        <div>
-          {deslocamento.dataHoraFinal ? (
+          {deslocamento.dataHoraFinal && (
             <p className="text-sm text-gray-600">
               <span className="font-medium">Término:</span> {formatTime(deslocamento.dataHoraFinal)}
             </p>
-          ) : (
-            <p className="text-sm text-gray-500 italic">Em andamento</p>
+          )}
+        </div>
+        <div>
+          {deslocamento.deslocamentoKM && (
+            <p className="text-sm text-gray-600">
+              <span className="font-medium">Distância:</span> {deslocamento.deslocamentoKM} km
+            </p>
           )}
         </div>
       </div>
@@ -389,8 +392,92 @@ const Deslocamentos = () => {
           {filteredDeslocamentos.map(renderDeslocamentoCard)}
         </div>
       ) : (
-        <div className="space-y-4">
-          {filteredDeslocamentos.map(renderDeslocamentoListItem)}
+        <div className="border rounded-lg">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">ID</TableHead>
+                <TableHead>Pessoa</TableHead>
+                <TableHead>Veículo</TableHead>
+                <TableHead>KM Inicial</TableHead>
+                <TableHead>KM Final</TableHead>
+                <TableHead>Distância</TableHead>
+                <TableHead>Início</TableHead>
+                <TableHead>Término</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredDeslocamentos.map((deslocamento) => (
+                <TableRow 
+                  key={deslocamento.id}
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => setSelectedDeslocamento(deslocamento)}
+                >
+                  <TableCell className="font-medium">{deslocamento.id}</TableCell>
+                  <TableCell className="font-medium">{deslocamento.nomePessoa}</TableCell>
+                  <TableCell>
+                    <div>
+                      <p className="font-medium">{deslocamento.placaVeiculo}</p>
+                      <p className="text-sm text-gray-600">{deslocamento.modeloVeiculo}</p>
+                    </div>
+                  </TableCell>
+                  <TableCell>{deslocamento.kmInicial}</TableCell>
+                  <TableCell>{deslocamento.kmFinal || '-'}</TableCell>
+                  <TableCell>{deslocamento.deslocamentoKM ? `${deslocamento.deslocamentoKM} km` : '-'}</TableCell>
+                  <TableCell>{new Date(deslocamento.dataHoraInicial).toLocaleString()}</TableCell>
+                  <TableCell>{deslocamento.dataHoraFinal ? new Date(deslocamento.dataHoraFinal).toLocaleString() : '-'}</TableCell>
+                  <TableCell>
+                    <Badge variant={deslocamento.dataHoraFinal ? "default" : "secondary"}>
+                      {deslocamento.dataHoraFinal ? "Finalizado" : "Em andamento"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex gap-2 justify-end">
+                      {!deslocamento.dataHoraFinal && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFinalizarDeslocamento(deslocamento);
+                          }}
+                          className="text-green-600 hover:text-green-700"
+                        >
+                          <CheckCircle className="h-3 w-3 mr-1" />
+                          Finalizar
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditDeslocamento(deslocamento);
+                        }}
+                      >
+                        <Edit className="h-3 w-3 mr-1" />
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteDeslocamento(deslocamento);
+                        }}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Excluir
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 

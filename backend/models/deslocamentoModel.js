@@ -27,6 +27,9 @@ class DeslocamentoModel {
 
 
     async crearDeslocamento({ idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes }) {
+    console.log('Dados recebidos para criação:', { 
+        idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes 
+    }); 
     // Verifica se a pessoa já está em um deslocamento ativo
     const [pessoaEmUso] = await db.query(
         'SELECT id FROM deslocamento WHERE idPessoa = ? AND dataHoraFinal IS NULL',

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Search, Plus, Edit, Trash2, Car } from "lucide-react";
 import { VeiculoForm } from "@/components/VeiculoForm";
@@ -165,25 +166,41 @@ const Veiculos = () => {
       className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer flex justify-between items-center"
       onClick={() => setSelectedVeiculo(veiculo)}
     >
-      <div className="flex-1 grid grid-cols-4 gap-4">
+      <div className="flex-1 grid grid-cols-5 gap-4">
         <div>
-          <p className="font-semibold">{veiculo.placa}</p>
+          <p className="font-semibold">{veiculo.id}</p>
           <Badge variant="outline" className="capitalize mt-1">
             {veiculo.tipo}
           </Badge>
         </div>
         <div>
           <p className="text-sm text-gray-600">
-            <span className="font-medium">{veiculo.marca}</span> {veiculo.modelo}
+            <span className="font-medium">Placa:</span> {veiculo.placa}
           </p>
-          <p className="text-sm text-gray-600">Ano: {veiculo.ano}</p>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Marca:</span> {veiculo.marca}
+          </p>
         </div>
         <div>
-          <p className="text-sm text-gray-600">Cor: {veiculo.cor}</p>
-          <p className="text-sm text-gray-600 capitalize">Combustível: {veiculo.combustivel}</p>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Modelo:</span> {veiculo.modelo}
+          </p>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Ano:</span> {veiculo.ano}
+          </p>
         </div>
         <div>
-          <p className="text-sm text-gray-600">KM: {veiculo.KM.toLocaleString()}</p>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Cor:</span> {veiculo.cor}
+          </p>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">Combustível:</span> {veiculo.combustivel}
+          </p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-600">
+            <span className="font-medium">KM:</span> {veiculo.KM.toLocaleString()}
+          </p>
         </div>
       </div>
       <div className="flex gap-2 ml-4">
@@ -280,8 +297,73 @@ const Veiculos = () => {
           {filteredVeiculos.map(renderVeiculoCard)}
         </div>
       ) : (
-        <div className="space-y-4">
-          {filteredVeiculos.map(renderVeiculoListItem)}
+        <div className="border rounded-lg">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">ID</TableHead>
+                <TableHead>Placa</TableHead>
+                <TableHead>Marca</TableHead>
+                <TableHead>Modelo</TableHead>
+                <TableHead>Ano</TableHead>
+                <TableHead>Cor</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Combustível</TableHead>
+                <TableHead>KM</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredVeiculos.map((veiculo) => (
+                <TableRow 
+                  key={veiculo.id}
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => setSelectedVeiculo(veiculo)}
+                >
+                  <TableCell className="font-medium">{veiculo.id}</TableCell>
+                  <TableCell className="font-medium">{veiculo.placa}</TableCell>
+                  <TableCell>{veiculo.marca}</TableCell>
+                  <TableCell>{veiculo.modelo}</TableCell>
+                  <TableCell>{veiculo.ano}</TableCell>
+                  <TableCell>{veiculo.cor}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {veiculo.tipo}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="capitalize">{veiculo.combustivel}</TableCell>
+                  <TableCell>{veiculo.KM.toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex gap-2 justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditVeiculo(veiculo);
+                        }}
+                      >
+                        <Edit className="h-3 w-3 mr-1" />
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteVeiculo(veiculo);
+                        }}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Excluir
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 

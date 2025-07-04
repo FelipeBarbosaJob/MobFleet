@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import { Deslocamento, User, Veiculo } from "@/types";
 import { useQuery } from "@tanstack/react-query";
 import { apiService } from "@/services/apiService";
@@ -26,10 +26,10 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
       new Date(deslocamento.dataHoraInicial).toISOString().slice(0, 16) : 
       new Date().toISOString().slice(0, 16),
     observacoes: deslocamento?.observacoes || "",
-    // Campos para finalização se existirem
     kmFinal: deslocamento?.kmFinal || "",
     dataHoraFinal: deslocamento?.dataHoraFinal ? 
-      new Date(deslocamento.dataHoraFinal).toISOString().slice(0, 16) : "",
+      new Date(deslocamento.dataHoraFinal).toISOString().slice(0, 16) : 
+      "",
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -69,6 +69,20 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
+  };
+
+  const preencherHoraAtualInicial = () => {
+    setFormData(prev => ({
+      ...prev,
+      dataHoraInicial: new Date().toISOString().slice(0, 16)
+    }));
+  };
+
+  const preencherHoraAtualFinal = () => {
+    setFormData(prev => ({
+      ...prev,
+      dataHoraFinal: new Date().toISOString().slice(0, 16)
+    }));
   };
 
   const validateForm = () => {
@@ -223,14 +237,28 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
 
               <div className="space-y-2">
                 <Label htmlFor="dataHoraInicial">Data e Hora Inicial *</Label>
-                <Input
-                  id="dataHoraInicial"
-                  type="datetime-local"
-                  value={formData.dataHoraInicial}
-                  onChange={(e) => handleInputChange('dataHoraInicial', e.target.value)}
-                  className={errors.dataHoraInicial ? "border-red-500" : ""}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="dataHoraInicial"
+                    type="datetime-local"
+                    value={formData.dataHoraInicial}
+                    onChange={(e) => handleInputChange('dataHoraInicial', e.target.value)}
+                    className={errors.dataHoraInicial ? "border-red-500" : ""}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={preencherHoraAtualInicial}
+                    className="shrink-0"
+                    title="Usar hora atual"
+                  >
+                    <Clock className="h-4 w-4" />
+                  </Button>
+                </div>
                 {errors.dataHoraInicial && <p className="text-sm text-red-500">❌ {errors.dataHoraInicial}</p>}
+                <p className="text-xs text-gray-500">
+                  💡 A data/hora fica fixa após salvar - não muda automaticamente
+                </p>
               </div>
 
               {deslocamento && (
@@ -252,20 +280,30 @@ export function DeslocamentoForm({ deslocamento, onSave, onCancel }: Deslocament
 
                   <div className="space-y-2">
                     <Label htmlFor="dataHoraFinal">Data e Hora Final</Label>
-                    <Input
-                      id="dataHoraFinal"
-                      type="datetime-local"
-                      value={formData.dataHoraFinal}
-                      onChange={(e) => handleInputChange('dataHoraFinal', e.target.value)}
-                      className={errors.dataHoraFinal ? "border-red-500" : ""}
-                      min={formData.dataHoraInicial}
-                    />
+                    <div className="flex gap-2">
+                      <Input
+                        id="dataHoraFinal"
+                        type="datetime-local"
+                        value={formData.dataHoraFinal}
+                        onChange={(e) => handleInputChange('dataHoraFinal', e.target.value)}
+                        className={errors.dataHoraFinal ? "border-red-500" : ""}
+                        min={formData.dataHoraInicial}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={preencherHoraAtualFinal}
+                        className="shrink-0"
+                        title="Usar hora atual"
+                      >
+                        <Clock className="h-4 w-4" />
+                      </Button>
+                    </div>
                     {errors.dataHoraFinal && <p className="text-sm text-red-500">❌ {errors.dataHoraFinal}</p>}
-                    {formData.dataHoraInicial && (
-                      <p className="text-xs text-gray-500">
-                        Início: {new Date(formData.dataHoraInicial).toLocaleString()}
-                      </p>
-                    )}
+                    <div className="text-xs text-gray-500 space-y-1">
+                      <p>Início: {new Date(formData.dataHoraInicial).toLocaleString()}</p>
+                      <p>💡 A data/hora fica fixa após salvar - não muda automaticamente</p>
+                    </div>
                   </div>
                 </>
               )}

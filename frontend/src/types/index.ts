@@ -91,3 +91,31 @@ export interface FinalizarDeslocamentoRequest {
   dataHoraFinal: Date | string;
   observacoes?: string;
 }
+
+export interface Abastecimento {
+  id: number;
+  idVeiculo: number;
+  tipoCombustivel: string;
+  unidade: string;
+  valorAbastecido: number;
+  quantidade: number;
+  dataAbastecimento: Date;
+  ultimoKm: number;
+  observacoes: string;
+  placaVeiculo?: string;
+  modeloVeiculo?: string;
+}
+
+export interface CreateAbastecimentoRequest {
+  idVeiculo: number;
+  tipoCombustivel: string;
+  unidade: string;
+  valorAbastecido: number;
+  quantidade: number;
+  dataAbastecimento: Date | string;
+  observacoes?: string;
+}
+
+export interface UpdateAbastecimentoRequest extends Partial<CreateAbastecimentoRequest> {
+  ultimoKm?: number;
+}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Search, Plus, Edit, Trash2, Users } from "lucide-react";
 import { PessoaForm } from "@/components/PessoaForm";
@@ -156,59 +157,6 @@ const Pessoas = () => {
     </Card>
   );
 
-  const renderPessoaListItem = (pessoa: User) => (
-    <div 
-      key={pessoa.id}
-      className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer flex justify-between items-center"
-      onClick={() => setSelectedPessoa(pessoa)}
-    >
-      <div className="flex-1 grid grid-cols-4 gap-4">
-        <div>
-          <p className="font-semibold">{pessoa.nome}</p>
-          <Badge variant={pessoa.ativo ? "default" : "secondary"} className="mt-1">
-            {pessoa.ativo ? "Ativo" : "Inativo"}
-          </Badge>
-        </div>
-        <div>
-          <p className="text-sm text-gray-600">CPF: {pessoa.cpf}</p>
-          <p className="text-sm text-gray-600">Email: {pessoa.email}</p>
-        </div>
-        <div>
-          <p className="text-sm text-gray-600">Tipo: {pessoa.tipoPessoa}</p>
-          <p className="text-sm text-gray-600">CNH: {pessoa.categoriaCnh}</p>
-        </div>
-        <div>
-          <p className="text-sm text-gray-600">Telefone: {pessoa.telefone}</p>
-        </div>
-      </div>
-      <div className="flex gap-2 ml-4">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleEditPessoa(pessoa);
-          }}
-        >
-          <Edit className="h-3 w-3 mr-1" />
-          Editar
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDeletePessoa(pessoa);
-          }}
-          className="text-red-600 hover:text-red-700"
-        >
-          <Trash2 className="h-3 w-3 mr-1" />
-          Excluir
-        </Button>
-      </div>
-    </div>
-  );
-
   if (showForm) {
     return (
       <PessoaForm
@@ -275,8 +223,71 @@ const Pessoas = () => {
           {filteredPessoas.map(renderPessoaCard)}
         </div>
       ) : (
-        <div className="space-y-4">
-          {filteredPessoas.map(renderPessoaListItem)}
+        <div className="border rounded-lg">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">ID</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>CPF</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Telefone</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>CNH</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredPessoas.map((pessoa) => (
+                <TableRow 
+                  key={pessoa.id}
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => setSelectedPessoa(pessoa)}
+                >
+                  <TableCell className="font-medium">{pessoa.id}</TableCell>
+                  <TableCell className="font-medium">{pessoa.nome}</TableCell>
+                  <TableCell>{pessoa.cpf}</TableCell>
+                  <TableCell>{pessoa.email}</TableCell>
+                  <TableCell>{pessoa.telefone}</TableCell>
+                  <TableCell>{pessoa.tipoPessoa}</TableCell>
+                  <TableCell>{pessoa.categoriaCnh}</TableCell>
+                  <TableCell>
+                    <Badge variant={pessoa.ativo ? "default" : "secondary"}>
+                      {pessoa.ativo ? "Ativo" : "Inativo"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex gap-2 justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditPessoa(pessoa);
+                        }}
+                      >
+                        <Edit className="h-3 w-3 mr-1" />
+                        Editar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeletePessoa(pessoa);
+                        }}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Excluir
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 

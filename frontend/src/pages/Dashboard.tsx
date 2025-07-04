@@ -1,23 +1,12 @@
-
 import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Car, Route, Activity, UserCheck, Clock, Fuel, DollarSign } from "lucide-react";
+import { Users, Car, Route, Activity, UserCheck, Clock, Fuel, DollarSign, Zap, BarChart3 } from "lucide-react";
 import { apiService } from "@/services/apiService";
 import { User, Veiculo, Deslocamento, Abastecimento } from "@/types";
 import { DashboardFilters, FilterOptions } from "@/components/DashboardFilters";
+import { DraggableDashboard } from "@/components/DraggableDashboard";
 
 const Dashboard = () => {
-  const [stats, setStats] = useState({
-    totalPessoas: 0,
-    totalVeiculos: 0,
-    totalDeslocamentos: 0,
-    deslocamentosAtivos: 0,
-    pessoasAtivas: 0,
-    kmTotal: 0,
-    totalAbastecimentos: 0,
-    gastoTotal: 0,
-    consumoTotal: 0
-  });
   const [loading, setLoading] = useState(true);
   const [pessoas, setPessoas] = useState<User[]>([]);
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
@@ -37,7 +26,6 @@ const Dashboard = () => {
     try {
       setLoading(true);
       
-      // Carregar dados paralelos
       const [pessoasData, veiculosData, deslocamentosData, abastecimentosData] = await Promise.all([
         apiService.getPessoas().catch(() => []),
         apiService.getVeiculos().catch(() => []),
@@ -149,17 +137,32 @@ const Dashboard = () => {
 
   // Calculate stats based on filtered data
   const filteredStats = useMemo(() => {
-    const pessoasAtivas = pessoas.filter((p: User) => p.ativo).length;
-    const deslocamentosAtivos = filteredDeslocamentos.filter((d: Deslocamento) => !d.dataHoraFinal).length;
+    const pessoasAtivas = pessoas.filter(p => p.ativo).length;
+    const deslocamentosAtivos = filteredDeslocamentos.filter(d => !d.dataHoraFinal).length;
     const kmTotal = filteredDeslocamentos
-      .filter((d: Deslocamento) => d.deslocamentoKM)
-      .reduce((acc: number, d: Deslocamento) => acc + (d.deslocamentoKM || 0), 0);
+      .filter(d => d.deslocamentoKM)
+      .reduce((acc, d) => acc + (d.deslocamentoKM || 0), 0);
 
     const gastoTotal = filteredAbastecimentos
-      .reduce((acc: number, a: Abastecimento) => acc + (a.valorAbastecido || 0), 0);
+      .reduce((acc, a) => acc + (a.valorAbastecido || 0), 0);
     
     const consumoTotal = filteredAbastecimentos
-      .reduce((acc: number, a: Abastecimento) => acc + (a.quantidade || 0), 0);
+      .reduce((acc, a) => acc + (a.quantidade || 0), 0);
+
+    const combustivelAbastecimentos = filteredAbastecimentos.filter(a => {
+      const tipo = a.tipoCombustivel?.toLowerCase() || '';
+      return ['gasolina', 'diesel', 'etanol', 'gnv'].includes(tipo);
+    });
+    
+    const eletricoAbastecimentos = filteredAbastecimentos.filter(a => {
+      const tipo = a.tipoCombustivel?.toLowerCase() || '';  
+      return tipo === 'energia' || tipo === 'eletrico' || tipo === 'elétrico';
+    });
+
+    const combustivelLitros = combustivelAbastecimentos.reduce((acc, a) => acc + (Number(a.quantidade) || 0), 0);
+    const eletricoKwh = eletricoAbastecimentos.reduce((acc, a) => acc + (Number(a.quantidade) || 0), 0);
+    const gastoCombustivel = combustivelAbastecimentos.reduce((acc, a) => acc + (Number(a.valorAbastecido) || 0), 0);
+    const gastoEletrico = eletricoAbastecimentos.reduce((acc, a) => acc + (Number(a.valorAbastecido) || 0), 0);
 
     return {
       totalPessoas: pessoas.length,
@@ -170,190 +173,74 @@ const Dashboard = () => {
       kmTotal,
       totalAbastecimentos: filteredAbastecimentos.length,
       gastoTotal,
-      consumoTotal
+      consumoTotal,
+      combustivelLitros: Number(combustivelLitros) || 0,
+      eletricoKwh: Number(eletricoKwh) || 0,
+      gastoCombustivel: Number(gastoCombustivel) || 0,
+      gastoEletrico: Number(gastoEletrico) || 0
     };
   }, [pessoas, veiculos, filteredDeslocamentos, filteredAbastecimentos]);
 
-  const StatCard = ({ 
-    title, 
-    value, 
-    description, 
-    icon: Icon, 
-    iconColor 
-  }: { 
-    title: string; 
-    value: string | number; 
-    description: string; 
-    icon: any; 
-    iconColor: string; 
-  }) => (
-    <Card className="hover:shadow-lg transition-shadow">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={`h-4 w-4 ${iconColor}`} />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">
-          {loading ? (
-            <div className="animate-pulse bg-gray-200 h-8 w-16 rounded"></div>
-          ) : (
-            value
-          )}
+  // Dados para gráficos
+  const consumoData = [
+    {
+      name: 'Combustível',
+      quantidade: Number(filteredStats.combustivelLitros.toFixed(1)) || 0,
+      valor: Number(filteredStats.gastoCombustivel.toFixed(2)) || 0,
+      unidade: 'L'
+    },
+    {
+      name: 'Elétrico',
+      quantidade: Number(filteredStats.eletricoKwh.toFixed(1)) || 0,
+      valor: Number(filteredStats.gastoEletrico.toFixed(2)) || 0,
+      unidade: 'kWh'
+    }
+  ];
+
+  const pieData = [
+    { name: 'Combustível', value: Number(filteredStats.gastoCombustivel.toFixed(2)) || 0, color: '#ff6b6b' },
+    { name: 'Elétrico', value: Number(filteredStats.gastoEletrico.toFixed(2)) || 0, color: '#4ecdc4' }
+  ].filter(item => item.value > 0);
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    }).format(value || 0);
+  };
+
+  const safeToFixed = (value: number, decimals: number = 1) => {
+    return (Number(value) || 0).toFixed(decimals);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Carregando dashboard...</p>
         </div>
-        <p className="text-xs text-gray-500">{description}</p>
-      </CardContent>
-    </Card>
-  );
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600 mt-2">Visão geral do sistema MobFleet</p>
+        <p className="text-gray-600 mt-2">Visão geral interativa do sistema MobFleet</p>
       </div>
 
       <DashboardFilters onFilterChange={setFilters} />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Total de Pessoas"
-          value={filteredStats.totalPessoas}
-          description="pessoas cadastradas"
-          icon={Users}
-          iconColor="text-blue-600"
-        />
-
-        <StatCard
-          title="Total de Veículos"
-          value={filteredStats.totalVeiculos}
-          description="veículos cadastrados"
-          icon={Car}
-          iconColor="text-green-600"
-        />
-
-        <StatCard
-          title="Deslocamentos"
-          value={filteredStats.totalDeslocamentos}
-          description={filters.dateRange === "all" ? "total realizados" : "no período selecionado"}
-          icon={Route}
-          iconColor="text-purple-600"
-        />
-
-        <StatCard
-          title="Deslocamentos Ativos"
-          value={filteredStats.deslocamentosAtivos}
-          description="em andamento agora"
-          icon={Activity}
-          iconColor="text-orange-600"
-        />
-
-        <StatCard
-          title="Pessoas Ativas"
-          value={filteredStats.pessoasAtivas}
-          description="pessoas ativas no sistema"
-          icon={UserCheck}
-          iconColor="text-emerald-600"
-        />
-
-        <StatCard
-          title="Quilometragem"
-          value={`${filteredStats.kmTotal.toLocaleString()} km`}
-          description={filters.dateRange === "all" ? "distância total" : "no período selecionado"}
-          icon={Clock}
-          iconColor="text-indigo-600"
-        />
-
-        <StatCard
-          title="Abastecimentos"
-          value={filteredStats.totalAbastecimentos}
-          description={filters.dateRange === "all" ? "total realizados" : "no período selecionado"}
-          icon={Fuel}
-          iconColor="text-red-600"
-        />
-
-        <StatCard
-          title="Gasto com Combustível"
-          value={`R$ ${filteredStats.gastoTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
-          description={filters.dateRange === "all" ? "gasto total" : "no período selecionado"}
-          icon={DollarSign}
-          iconColor="text-yellow-600"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Resumo do Sistema</CardTitle>
-            <CardDescription>Informações gerais sobre o MobFleet</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-sm font-medium">Taxa de Utilização</span>
-              <span className="text-sm text-gray-600">
-                {filteredStats.totalVeiculos > 0 
-                  ? `${Math.round((filteredStats.deslocamentosAtivos / filteredStats.totalVeiculos) * 100)}%`
-                  : '0%'
-                }
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm font-medium">Média KM por Deslocamento</span>
-              <span className="text-sm text-gray-600">
-                {filteredStats.totalDeslocamentos > 0 
-                  ? `${Math.round(filteredStats.kmTotal / filteredStats.totalDeslocamentos)} km`
-                  : '0 km'
-                }
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm font-medium">Consumo Médio</span>
-              <span className="text-sm text-gray-600">
-                {filteredStats.totalAbastecimentos > 0 
-                  ? `${Math.round(filteredStats.consumoTotal / filteredStats.totalAbastecimentos)} L/kW`
-                  : '0 L/kW'
-                }
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm font-medium">Status do Sistema</span>
-              <span className="text-sm text-green-600 font-medium">Operacional</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Atividades Recentes</CardTitle>
-            <CardDescription>Últimas movimentações do sistema</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="text-sm">Sistema operando normalmente</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                <span className="text-sm">{filteredStats.deslocamentosAtivos} deslocamentos ativos</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                <span className="text-sm">{filteredStats.totalDeslocamentos} deslocamentos {filters.dateRange === "all" ? "registrados" : "no período"}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                <span className="text-sm">{filteredStats.totalAbastecimentos} abastecimentos {filters.dateRange === "all" ? "realizados" : "no período"}</span>
-              </div>
-              {filters.searchTerm && (
-                <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                  <span className="text-sm">Filtro ativo: "{filters.searchTerm}"</span>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <DraggableDashboard
+        stats={filteredStats}
+        consumoData={consumoData}
+        pieData={pieData}
+        formatCurrency={formatCurrency}
+        safeToFixed={safeToFixed}
+        filters={filters}
+      />
     </div>
   );
 };

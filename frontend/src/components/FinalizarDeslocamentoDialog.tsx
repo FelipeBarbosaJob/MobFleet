@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Clock } from "lucide-react";
 import { Deslocamento } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,25 +28,19 @@ export const FinalizarDeslocamentoDialog = ({
   onFinalizar,
 }: FinalizarDeslocamentoDialogProps) => {
   const [kmFinal, setKmFinal] = useState("");
-  const [dataHoraFinal, setDataHoraFinal] = useState(
-    new Date().toISOString().slice(0, 16)
-  );
+  const [dataHoraFinal, setDataHoraFinal] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showKmWarning, setShowKmWarning] = useState(false);
-  const [showDateWarning, setShowDateWarning] = useState(false);
   const [kmError, setKmError] = useState("");
   const [dateError, setDateError] = useState("");
   const { toast } = useToast();
 
-  // Reset form when dialog opens
+  // Reset form when dialog opens - não usar hora atual automaticamente
   useEffect(() => {
     if (open) {
       setKmFinal("");
-      setDataHoraFinal(new Date().toISOString().slice(0, 16));
+      setDataHoraFinal(""); // Deixar vazio para o usuário preencher
       setObservacoes("");
-      setShowKmWarning(false);
-      setShowDateWarning(false);
       setKmError("");
       setDateError("");
     }
@@ -56,11 +51,7 @@ export const FinalizarDeslocamentoDialog = ({
     setKmError("");
     
     if (value && Number(value) <= deslocamento.kmInicial) {
-      setShowKmWarning(true);
       setKmError(`KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`);
-    } else {
-      setShowKmWarning(false);
-      setKmError("");
     }
   };
 
@@ -73,13 +64,25 @@ export const FinalizarDeslocamentoDialog = ({
       const initialDateTime = new Date(deslocamento.dataHoraInicial);
       
       if (finalDateTime <= initialDateTime) {
-        setShowDateWarning(true);
         setDateError("A data/hora final deve ser posterior ao início");
-      } else {
-        setShowDateWarning(false);
-        setDateError("");
       }
     }
+  };
+
+  // Função para preencher apenas a hora atual, mantendo a data selecionada ou usando hoje
+  const preencherHoraAtual = () => {
+    const now = new Date();
+    let currentDate = now.toISOString().split('T')[0]; // Data de hoje por padrão
+    
+    // Se já há uma data selecionada, manter ela
+    if (dataHoraFinal) {
+      currentDate = dataHoraFinal.split('T')[0];
+    }
+    
+    const currentTime = now.toTimeString().slice(0, 5);
+    const newDateTime = `${currentDate}T${currentTime}`;
+    setDataHoraFinal(newDateTime);
+    handleDateTimeChange(newDateTime);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -88,7 +91,6 @@ export const FinalizarDeslocamentoDialog = ({
     // Validate KM
     if (!kmFinal || Number(kmFinal) <= deslocamento.kmInicial) {
       setKmError(`KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`);
-      setShowKmWarning(true);
       return;
     }
 
@@ -103,7 +105,6 @@ export const FinalizarDeslocamentoDialog = ({
     
     if (finalDateTime <= initialDateTime) {
       setDateError("A data/hora final deve ser posterior ao início");
-      setShowDateWarning(true);
       return;
     }
 
@@ -111,16 +112,14 @@ export const FinalizarDeslocamentoDialog = ({
     try {
       await onFinalizar(deslocamento.id, {
         kmFinal: Number(kmFinal),
-        dataHoraFinal: new Date(dataHoraFinal).toISOString(),
+        dataHoraFinal: finalDateTime.toISOString(), // Usar exatamente a data/hora inserida pelo usuário
         observacoes,
       });
       
       // Reset form and close dialog
       setKmFinal("");
-      setDataHoraFinal(new Date().toISOString().slice(0, 16));
+      setDataHoraFinal("");
       setObservacoes("");
-      setShowKmWarning(false);
-      setShowDateWarning(false);
       setKmError("");
       setDateError("");
       onOpenChange(false);
@@ -141,17 +140,8 @@ export const FinalizarDeslocamentoDialog = ({
     }
   };
 
-  // Função para atualizar apenas a hora para a atual, mantendo a data
-  const updateToCurrentTime = () => {
-    const now = new Date();
-    const currentDate = dataHoraFinal.split('T')[0];
-    const currentTime = now.toTimeString().slice(0, 5);
-    const newDateTime = `${currentDate}T${currentTime}`;
-    setDataHoraFinal(newDateTime);
-    handleDateTimeChange(newDateTime);
-  };
-
-  const isFormValid = !showKmWarning && !showDateWarning && kmFinal && dataHoraFinal && !kmError && !dateError;
+  const isFormValid = kmFinal && dataHoraFinal && !kmError && !dateError && 
+                    Number(kmFinal) > deslocamento.kmInicial;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -162,7 +152,11 @@ export const FinalizarDeslocamentoDialog = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label>KM Inicial: {deslocamento.kmInicial}</Label>
+            <p className="text-xs text-gray-500 mt-1">
+              💡 O KM final deve ser maior que {deslocamento.kmInicial}
+            </p>
           </div>
+          
           <div>
             <Label htmlFor="kmFinal">KM Final *</Label>
             <Input
@@ -170,17 +164,17 @@ export const FinalizarDeslocamentoDialog = ({
               type="number"
               value={kmFinal}
               onChange={(e) => handleKmChange(e.target.value)}
-              min={deslocamento.kmInicial + 1}
+              min={deslocamento.kmInicial + 0.1}
               step="0.1"
               required
-              className={showKmWarning || kmError ? "border-red-500" : ""}
+              placeholder={`Digite um valor maior que ${deslocamento.kmInicial}`}
+              className={kmError ? "border-red-500" : ""}
             />
-            {(showKmWarning || kmError) && (
-              <p className="text-sm text-red-600 mt-1">
-                ❌ {kmError || `KM final deve ser maior que o KM inicial (${deslocamento.kmInicial})`}
-              </p>
+            {kmError && (
+              <p className="text-sm text-red-600 mt-1">❌ {kmError}</p>
             )}
           </div>
+          
           <div>
             <Label htmlFor="dataHoraFinal">Data e Hora Final *</Label>
             <div className="flex space-x-2">
@@ -190,28 +184,28 @@ export const FinalizarDeslocamentoDialog = ({
                 value={dataHoraFinal}
                 onChange={(e) => handleDateTimeChange(e.target.value)}
                 required
-                className={`flex-1 ${showDateWarning || dateError ? "border-red-500" : ""}`}
+                className={`flex-1 ${dateError ? "border-red-500" : ""}`}
                 min={new Date(deslocamento.dataHoraInicial).toISOString().slice(0, 16)}
               />
               <Button
                 type="button"
                 variant="outline"
-                onClick={updateToCurrentTime}
-                className="px-3"
-                title="Atualizar para hora atual"
+                onClick={preencherHoraAtual}
+                className="shrink-0"
+                title="Usar hora atual"
               >
-                🕒
+                <Clock className="h-4 w-4" />
               </Button>
             </div>
-            {(showDateWarning || dateError) && (
-              <p className="text-sm text-red-600 mt-1">
-                ❌ {dateError || "A data/hora final deve ser posterior ao início"}
-              </p>
+            {dateError && (
+              <p className="text-sm text-red-600 mt-1">❌ {dateError}</p>
             )}
-            <p className="text-xs text-gray-500 mt-1">
-              Início: {new Date(deslocamento.dataHoraInicial).toLocaleString()}
-            </p>
+            <div className="text-xs text-gray-500 mt-1 space-y-1">
+              <p>Início: {new Date(deslocamento.dataHoraInicial).toLocaleString()}</p>
+              <p>💡 Insira a data e hora exatas da finalização - elas não mudarão automaticamente</p>
+            </div>
           </div>
+          
           <div>
             <Label htmlFor="observacoes">Observações</Label>
             <Textarea
@@ -219,8 +213,10 @@ export const FinalizarDeslocamentoDialog = ({
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
               placeholder="Observações sobre o deslocamento..."
+              rows={3}
             />
           </div>
+          
           <div className="flex justify-end space-x-2">
             <Button
               type="button"

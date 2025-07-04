@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiService } from "@/services/apiService";
 import { useToast } from "@/hooks/use-toast";
@@ -30,7 +32,7 @@ const IniciarDeslocamentoDialog = ({
   const [formData, setFormData] = useState({
     idVeiculo: 0,
     kmInicial: 0,
-    dataHoraInicial: new Date().toISOString().slice(0, 16),
+    dataHoraInicial: "",
     observacoes: "",
   });
 
@@ -54,13 +56,13 @@ const IniciarDeslocamentoDialog = ({
     queryFn: apiService.getDeslocamentos,
   });
 
-  // Reset form when dialog opens
+  // Reset form when dialog opens - não usar hora atual automaticamente
   useEffect(() => {
     if (open) {
       setFormData({
         idVeiculo: 0,
         kmInicial: 0,
-        dataHoraInicial: new Date().toISOString().slice(0, 16),
+        dataHoraInicial: "", // Deixar vazio para o usuário preencher
         observacoes: "",
       });
       setErrors({});
@@ -97,8 +99,11 @@ const IniciarDeslocamentoDialog = ({
           .filter(d => d.idVeiculo === value && d.kmFinal)
           .sort((a, b) => new Date(b.dataHoraFinal || b.dataHoraInicial).getTime() - new Date(a.dataHoraFinal || a.dataHoraInicial).getTime());
         
-        const ultimoKm = veiculoDeslocamentos.length > 0 ? veiculoDeslocamentos[0].kmFinal : 0;
-        setSelectedVehicleKm(ultimoKm || 0);
+        const ultimoKm = veiculoDeslocamentos.length > 0 ? veiculoDeslocamentos[0].kmFinal : veiculo.KM;
+        setSelectedVehicleKm(ultimoKm || veiculo.KM || 0);
+        
+        // Auto-preencher o KM inicial com o KM atual do veículo
+        setFormData(prev => ({ ...prev, kmInicial: ultimoKm || veiculo.KM || 0 }));
       }
     }
 
@@ -108,7 +113,7 @@ const IniciarDeslocamentoDialog = ({
       if (km < selectedVehicleKm) {
         setWarnings(prev => ({ 
           ...prev, 
-          kmInicial: `⚠️ KM inicial deve ser maior ou igual ao KM atual do veículo (${selectedVehicleKm})` 
+          kmInicial: `⚠️ KM inicial deve ser maior or igual ao KM atual do veículo (${selectedVehicleKm})` 
         }));
       }
     }
@@ -127,10 +132,16 @@ const IniciarDeslocamentoDialog = ({
     }
   };
 
-  // Função para atualizar apenas a hora para a atual, mantendo a data
-  const updateToCurrentTime = () => {
+  // Função para preencher apenas a hora atual, mantendo a data selecionada ou usando hoje
+  const preencherHoraAtual = () => {
     const now = new Date();
-    const currentDate = formData.dataHoraInicial.split('T')[0];
+    let currentDate = now.toISOString().split('T')[0]; // Data de hoje por padrão
+    
+    // Se já há uma data selecionada, manter ela
+    if (formData.dataHoraInicial) {
+      currentDate = formData.dataHoraInicial.split('T')[0];
+    }
+    
     const currentTime = now.toTimeString().slice(0, 5);
     const newDateTime = `${currentDate}T${currentTime}`;
     handleInputChange('dataHoraInicial', newDateTime);
@@ -167,7 +178,7 @@ const IniciarDeslocamentoDialog = ({
       try {
         const dataToSend = {
           ...formData,
-          dataHoraInicial: new Date(formData.dataHoraInicial).toISOString(),
+          dataHoraInicial: new Date(formData.dataHoraInicial).toISOString(), // Usar exatamente a data/hora inserida
         };
         await onIniciar(dataToSend);
         onOpenChange(false);
@@ -195,7 +206,8 @@ const IniciarDeslocamentoDialog = ({
     }
   };
 
-  const isFormValid = Object.keys(errors).length === 0 && formData.idVeiculo !== 0 && formData.kmInicial >= 0 && formData.dataHoraInicial;
+  const isFormValid = Object.keys(errors).length === 0 && formData.idVeiculo !== 0 && 
+                     formData.kmInicial >= 0 && formData.dataHoraInicial;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -247,9 +259,10 @@ const IniciarDeslocamentoDialog = ({
               className={errors.kmInicial || warnings.kmInicial ? "border-red-500" : ""}
             />
             {selectedVehicleKm !== null && (
-              <p className="text-xs text-gray-500">
-                KM atual do veículo: {selectedVehicleKm}
-              </p>
+              <div className="text-xs text-gray-600 bg-blue-50 p-2 rounded">
+                <p><strong>KM atual do veículo: {selectedVehicleKm}</strong></p>
+                <p>💡 Use este valor como KM inicial ou um valor maior</p>
+              </div>
             )}
             {errors.kmInicial && <p className="text-sm text-red-500">{errors.kmInicial}</p>}
             {warnings.kmInicial && <p className="text-sm text-yellow-600">{warnings.kmInicial}</p>}
@@ -268,15 +281,18 @@ const IniciarDeslocamentoDialog = ({
               <Button
                 type="button"
                 variant="outline"
-                onClick={updateToCurrentTime}
-                className="px-3"
-                title="Atualizar para hora atual"
+                onClick={preencherHoraAtual}
+                className="shrink-0"
+                title="Usar hora atual"
               >
-                🕒
+                <Clock className="h-4 w-4" />
               </Button>
             </div>
             {errors.dataHoraInicial && <p className="text-sm text-red-500">{errors.dataHoraInicial}</p>}
             {warnings.dataHoraInicial && <p className="text-sm text-yellow-600">{warnings.dataHoraInicial}</p>}
+            <p className="text-xs text-gray-500">
+              💡 Insira a data e hora exatas do início - elas não mudarão automaticamente após salvar
+            </p>
           </div>
 
           <div className="space-y-2">

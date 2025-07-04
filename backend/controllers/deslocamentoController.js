@@ -17,22 +17,37 @@ class DeslocamentoController {
         try {
             const { idPessoa, idVeiculo, kmInicial, dataHoraInicial, observacoes } = req.body;
 
-            // Converte de "DD/MM/YYYY HH:mm:ss" para "YYYY-MM-DD HH:mm:ss" (padrão MySQL)
-            const dataHoraInicialMySQL = moment(dataHoraInicial, 'DD/MM/YYYY HH:mm:ss').format('YYYY-MM-DD HH:mm:ss');
+            // Validação da data/hora
+            if (!dataHoraInicial) {
+                return res.status(400).json({ error: 'Data/hora inicial é obrigatória' });
+            }
+
+            // Converter para objeto moment com validação
+            const dataHoraMoment = moment(dataHoraInicial, 'DD/MM/YYYY HH:mm:ss', true); // strict mode
+            if (!dataHoraMoment.isValid()) {
+                return res.status(400).json({ 
+                    error: 'Formato de data/hora inválido. Use DD/MM/YYYY HH:mm:ss',
+                    valorRecebido: dataHoraInicial
+                });
+            }
+
+            // Formatar para MySQL (com fuso horário correto)
+            const dataHoraInicialMySQL = dataHoraMoment.format('YYYY-MM-DD HH:mm:ss');
 
             const id = await DeslocamentoModel.crearDeslocamento({ 
                 idPessoa, 
                 idVeiculo, 
                 kmInicial, 
-                dataHoraInicial: dataHoraInicialMySQL,  // Envia no formato MySQL
+                dataHoraInicial: dataHoraInicialMySQL,
                 observacoes 
             });
 
             res.status(201).json({ id });
         } catch (error) {
-            res.status(500).json({ error: 'Erro ao criar deslocamento' });
+            console.error('Erro ao criar deslocamento:', error);
+            res.status(500).json({ error: error.message || 'Erro ao criar deslocamento' });
         }
-    }
+    } 
 
     // Finalizar deslocamento
     async finalizar(req, res) {

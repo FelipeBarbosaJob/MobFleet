@@ -37,5 +37,28 @@ export const authService = {
   isAdmin(): boolean {
     const user = this.getCurrentUser();
     return user?.tipoPessoa === 'administrador';
+  },
+
+  async login(email: string, senha: string): Promise<{ token: string; idPessoa: number }> {
+    const response = await fetch(
+      import.meta.env.PROD ? 'https://mobfleet.onrender.com/login' : 'http://localhost:3000/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, senha }),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Erro de autenticação: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (data?.token) {
+      authService.setToken(data.token);
+    }
+
+    return data;
   }
 };

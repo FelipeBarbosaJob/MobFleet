@@ -1,8 +1,9 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { authService } from "@/services/authService";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Login from "./pages/Login";
@@ -12,6 +13,7 @@ import Dashboard from "./pages/Dashboard";
 import Pessoas from "./pages/Pessoas";
 import Veiculos from "./pages/Veiculos";
 import Deslocamentos from "./pages/Deslocamentos";
+import Abastecimentos from "./pages/Abastecimentos";
 import Relatorios from "./pages/Relatorios";
 import NotFound from "./pages/NotFound";
 
@@ -76,12 +78,14 @@ const App = () => (
             <Route path="veiculos" element={<Veiculos />} />
             <Route path="deslocamentos" element={<Deslocamentos />} />
             <Route path="relatorios" element={<Relatorios />} />
+            <Route path="abastecimentos" element={<Abastecimentos />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>
       </TooltipProvider>
     </QueryClientProvider>
   </ThemeProvider>
+
 );
 
 export default App;
